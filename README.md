@@ -16,7 +16,8 @@ so that a later session on any machine and with any agent can pick it up.
   on this machine and starts the configured agent with a resume prompt.
 - **Tips.** Short unverified hints with a Verify step; statuses
   verified/refuted/superseded; project and global level; keyword search.
-- **Dashboard.** Project grid, task panel with history and diff,
+- **Dashboard.** Project grid with empty projects hidden by default, completed
+  subtasks folded under their parent, task panel with history and diff,
   Done/Restore/Rename, tip deletion, search, pickup buttons per agent, password
   login for non-loopback access. Access is all or nothing: there is no
   read-only mode.
@@ -350,7 +351,12 @@ In a handoff, doc or tip, `@task` links to a task of the same project and
 `[[name]]` (or `[[name|label]]`, as in Obsidian) to a task, else a doc, else a
 tip of the project or global; unknown names stay text. Keys: `/` search, `n` new
 task in the picked project, `e` Edit, `f` Fork and `c` Copy in the open panel. The
-picked project is remembered in the browser. The dashboard is an installable
+picked project is remembered in the browser, as are the hide-empty switch and
+opened completed groups. Projects with no active tasks are hidden by default
+(`Hide empty projects`); completed subtasks of an active task fold into
+`Show N completed tasks`. A task card's Pickup button copies `/pickup @task`
+for the agent; the agent buttons in the open panel copy the per-agent
+`baton pickup ... --agent` command. The dashboard is an installable
 app (manifest and service worker; browsers allow it on https or localhost):
 the page and static files work offline from the last copy, the API is never
 cached.

@@ -3,7 +3,7 @@
   const $ = (s) => document.querySelector(s);
   const enc = encodeURIComponent;
   // open: key of the item in the panel; proj: the sidebar pick.
-  const state = { q: "", archOpen: [], tab: {}, open: null, globalOpen: false, proj: "all" };
+  const state = { q: "", archOpen: [], tab: {}, open: null, globalOpen: false, proj: "all", hideEmpty: true, doneOpen: [] };
   let session = null;
   // data: { root, home, tips (off: tips = off in the config), projects: [{ key, dir, updated, conflicts, tasks, tips, docs }], global: [tips] }  (docs: all docs of the project, each with its task)
   let data = null;
@@ -184,7 +184,7 @@
   const keyOf = (t) => t.project + "|" + t.task;
   const tipKey = (tip) => tip.scope + "|" + tip.id;
   const docKey = (doc) => "d:" + doc.project + "|" + doc.task + "|" + doc.id;
-  const command = (t) => "baton pickup " + t.project + " @" + t.task;
+  const command = (t) => "/pickup @" + t.task;
 
   async function copy(text, btn, codeEl, label) {
     const lbl = btn.querySelector(".lbl") || btn;
@@ -1317,14 +1317,45 @@
     return order(roots);
   }
   // marks: dim archived forks with a check (under an active task, not in Archived).
+  // In the active tree a fully done branch folds into a "Done (N)" row per parent.
   function cards(tasks, marks) {
     const shown = new Set(tasks.map((t) => t.task));
-    const node = (n, depth) => {
+    const allDone = (n) => n.t.archived && n.kids.every(allDone);
+    const count = (n) => 1 + n.kids.reduce((s, k) => s + count(k), 0);
+    const box = (n, depth) => {
       const w = el("div", "node" + (depth ? " fork" : "") + (n.kids.length ? " parent" : "") +
         (marks && depth && n.t.archived ? " done" : ""));
       w.style.setProperty("--depth", depth);
       w.appendChild(card(n.t, marks && depth, shown));
-      n.kids.forEach((k) => w.appendChild(node(k, depth + 1)));
+      return w;
+    };
+    // A done branch shows in full once its group is open (no nested groups).
+    const plain = (n, depth) => {
+      const w = box(n, depth);
+      n.kids.forEach((k) => w.appendChild(plain(k, depth + 1)));
+      return w;
+    };
+    const node = (n, depth) => {
+      const w = box(n, depth);
+      const done = marks ? n.kids.filter(allDone) : [];
+      n.kids.forEach((k) => { if (!done.includes(k)) w.appendChild(node(k, depth + 1)); });
+      if (done.length) {
+        const key = n.t.project + "|" + n.t.task;
+        const num = done.reduce((s, k) => s + count(k), 0);
+        if (state.q.trim()) {
+          // A search shows every match: done branches open, with no toggle.
+          done.forEach((k) => w.appendChild(plain(k, depth + 1)));
+        } else {
+          const open = state.doneOpen.includes(key);
+          const label = (open ? "Hide " : "Show ") + num + " completed " + (num === 1 ? "task" : "tasks");
+          const tog = ibtn(open ? "down" : "right", label, "sub donegroup");
+          tog.style.setProperty("--depth", depth + 1);
+          tog.setAttribute("aria-expanded", String(open));
+          tog.addEventListener("click", () => toggleDone(key));
+          w.appendChild(tog);
+          if (open) done.forEach((k) => w.appendChild(plain(k, depth + 1)));
+        }
+      }
       return w;
     };
     return forest(tasks).map((n) => node(n, 0));
@@ -1366,6 +1397,19 @@
   // The pick is kept in localStorage: the dashboard opens where it was left.
   function remember(v) {
     try { if (v === "all") localStorage.removeItem("baton.proj"); else localStorage.setItem("baton.proj", v); } catch (e) { /* private mode */ }
+  }
+  // Hide-empty switch is kept in localStorage too; hidden by default.
+  function showEmpty(v) {
+    state.hideEmpty = v;
+    try { localStorage.setItem("baton.empty", v ? "1" : "0"); } catch (e) { /* private mode */ }
+    render();
+  }
+  // Expanded "Done (N)" groups are kept in localStorage: collapsed by default.
+  function toggleDone(key) {
+    const i = state.doneOpen.indexOf(key);
+    if (i >= 0) state.doneOpen.splice(i, 1); else state.doneOpen.push(key);
+    try { localStorage.setItem("baton.done", JSON.stringify(state.doneOpen)); } catch (e) { /* private mode */ }
+    render();
   }
   function pick(v) {
     if (!$("#panel").hidden) { if (!leaveEditor()) return; hidePanel(); }
@@ -1427,15 +1471,22 @@
     const items = (nodes) => { const box = el("div", "items"); nodes.forEach((n) => box.appendChild(n)); return box; };
 
     // Projects with something to show (a search hides the rest, in the sidebar too).
-    const rows = data.projects.map((p) => {
+    const all = data.projects.map((p) => {
       const tasks = p.tasks.filter(matches);
       return { p, tasks, ptips: p.tips.filter(tipMatches), act: tasks.filter((t) => !t.archived) };
     }).filter((r) => r.tasks.length || r.ptips.length || (!q && r.p.conflicts.length));
+    // Empty = no active tasks (the sidebar count); conflicts keep a project visible.
+    const isEmpty = (r) => !q && !r.act.length && !r.p.conflicts.length;
+    const hidden = all.filter(isEmpty).length;
+    const rows = state.hideEmpty ? all.filter((r) => !isEmpty(r)) : all;
     const gtips = data.global.filter(tipMatches);
     // The pick falls back to All while it has nothing to show (a search, a stale hash).
     let view = state.proj;
     if (view === GLOBAL ? !gtips.length : view !== "all" && !rows.some((r) => r.p.key === view)) view = "all";
     renderNav(rows, gtips.length, view, !!q);
+    const emptyBtn = $("#empty");
+    emptyBtn.checked = state.hideEmpty;
+    emptyBtn.title = "Hide projects with no active tasks" + (state.hideEmpty && hidden ? " (" + hidden + " hidden)" : "");
 
     // Repository: a host icon next to the project name, the address in the tooltip.
     const repoLink = (url) => {
@@ -1567,8 +1618,14 @@
     }
     if (!rows.length && !gtips.length) {
       const any = data.projects.length || data.global.length;
-      const e = el("div", "empty", any ? "Nothing matches the search." : "No handoffs yet in " + tilde(data.root) + ". Save one with /handoff or baton save.");
-      if (q) {
+      const e = el("div", "empty", state.hideEmpty && hidden ? "All projects are empty."
+        : any ? "Nothing matches the search." : "No handoffs yet in " + tilde(data.root) + ". Save one with /handoff or baton save.");
+      if (state.hideEmpty && hidden) {
+        const show = el("button", "", "Show empty");
+        show.addEventListener("click", () => showEmpty(false));
+        e.appendChild(el("br"));
+        e.appendChild(show);
+      } else if (q) {
         const clear = el("button", "", "Clear search");
         clear.addEventListener("click", clearSearch);
         e.appendChild(el("br"));
@@ -1635,6 +1692,7 @@
   $("#pclose").addEventListener("click", closePanel);
   $("#scrim").addEventListener("click", closePanel);
   $("#navsel").addEventListener("change", (e) => pick(e.target.value));
+  $("#empty").addEventListener("change", (e) => showEmpty(e.target.checked));
   window.addEventListener("popstate", () => {
     if (!leaveEditor()) { history.pushState(cur.s, "", cur.u); return; }
     state.proj = fromHash();
@@ -1645,6 +1703,11 @@
   });
   $("#home").addEventListener("click", (e) => { e.preventDefault(); pick("all"); });
   state.proj = fromHash();
+  try { state.hideEmpty = localStorage.getItem("baton.empty") !== "0"; } catch (e) { /* private mode */ }
+  try {
+    const v = JSON.parse(localStorage.getItem("baton.done") || "[]");
+    if (Array.isArray(v)) state.doneOpen = v.filter((x) => typeof x === "string");
+  } catch (e) { /* private mode */ }
   if (!location.hash) {
     let v = null;
     try { v = localStorage.getItem("baton.proj"); } catch (e) { /* private mode */ }

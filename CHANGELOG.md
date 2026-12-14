@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.7
+
+- Dashboard: projects with no active tasks are hidden by default behind a
+  `Hide empty projects` switch, remembered in the browser.
+- Dashboard: a task card's Pickup button copies `/pickup @task` for the agent;
+  the per-agent buttons in the task panel still copy `baton pickup ...`.
+- Dashboard: completed subtasks fold into `Show N completed tasks` under their
+  active parent; opened groups are remembered and search shows the matches.
+
 ## 0.2.6
 
 - pi integration: `baton integrate pi` writes prompt templates for

@@ -54,6 +54,18 @@ main { max-width: 1240px; margin: 0 auto; padding: 18px; min-height: 100vh;
   stroke-linecap: round; stroke-linejoin: round; }
 .nitem .dot { flex: none; width: 10px; height: 10px; margin: 0 3px; border-radius: 50%; background: hsl(var(--h) 65% 55%); }
 .nsep { border-top: 1px solid var(--line); margin: 5px 8px; }
+.nempty { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 2px 8px; font-size: 13px; color: var(--muted); cursor: pointer; user-select: none; }
+.nempty:hover { color: var(--fg); }
+.nempty input { appearance: none; -webkit-appearance: none; flex: none; width: 32px; height: 18px;
+  margin: 0; padding: 0; border: 0; border-radius: 9px; background: var(--muted); position: relative;
+  cursor: pointer; transition: background .15s ease; }
+.nempty input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+  border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0003; transition: transform .15s ease; }
+.nempty input:checked { background: var(--accent); }
+.nempty input:checked::after { transform: translateX(14px); }
+.nempty input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .nempty input, .nempty input::after { transition: none; } }
 #navsel { display: none; font: inherit; color: var(--fg); background: var(--card);
   border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
 #list { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
@@ -122,6 +134,7 @@ h2 .prepo svg { width: 15px; height: 15px; fill: none; stroke: currentColor; str
   padding: 4px 8px; margin: 6px 8px; border-radius: 6px; }
 .sub:hover { color: var(--fg); background: var(--code); }
 .sub svg { width: 14px; height: 14px; }
+.donegroup { width: fit-content; margin: 2px 8px 2px calc(6px + var(--depth, 1) * 20px); padding: 3px 8px; }
 .item { padding: 10px 14px; border-top: 1px solid var(--line); }
 .item:first-child { border-top: 0; }
 .item:hover { background: hsl(var(--h) 60% 50% / .06); }
