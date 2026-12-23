@@ -14,11 +14,9 @@ so that a later session on any machine and with any agent can pick it up.
   keep-N, done/restore, rename, forks (`from:`), staleness report from git.
 - **Pickup.** `baton pickup <project> [@task]` changes to the project directory
   on this machine and starts the configured agent with a resume prompt.
-- **Tips.** Short unverified hints with a Verify step; statuses
-  verified/refuted/superseded; project and global level; keyword search.
 - **Dashboard.** Project grid with empty projects hidden by default, completed
   subtasks folded under their parent, task panel with history and diff,
-  Done/Restore/Rename, tip deletion, search, pickup buttons per agent, password
+  Done/Restore/Rename, search, pickup buttons per agent, password
   login for non-loopback access. Access is all or nothing: there is no
   read-only mode.
 - **Sync.** The root is plain `.md` files you can share between machines
@@ -34,15 +32,11 @@ is no branch/commit/staleness data).
 curl -fsSL https://raw.githubusercontent.com/v-kravchenko/baton/main/install.sh | sh
 # with agent integrations
 curl -fsSL https://raw.githubusercontent.com/v-kravchenko/baton/main/install.sh | sh -s -- --integrate claude,opencode,pi
-# without tips (see Tips)
-curl -fsSL https://raw.githubusercontent.com/v-kravchenko/baton/main/install.sh | sh -s -- --integrate claude --no-tips
 ```
 
 ```powershell
 # Windows
 irm https://raw.githubusercontent.com/v-kravchenko/baton/main/install.ps1 | iex
-# with integrations, without tips
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/v-kravchenko/baton/main/install.ps1))) -Integrate claude -NoTips
 ```
 
 Or `go install github.com/v-kravchenko/baton/cmd/baton@latest` (Go 1.22+).
@@ -58,8 +52,8 @@ SmartScreen warns about the unsigned `.exe` when it comes from a browser.
 
 ```sh
 cd ~/src/api
-baton integrate claude          # /handoff, /pickup, /tips for Claude Code
-baton integrate pi              # /handoff, /pickup, /tips for pi
+baton integrate claude          # /handoff, /pickup for Claude Code
+baton integrate pi              # /handoff, /pickup for pi
 # ... in an agent session: /handoff @auth ...
 baton tasks                     # @auth: Refresh token flow, 2h ago · main @ a1b2c3d
 cd ~ && baton pickup api @auth  # cd ~/src/api && claude "/pickup @auth"
@@ -91,14 +85,11 @@ dashboard), on every OS; it has no `paths` entry.
 
 ```text
 <root>/
-├── <project>/
-│   ├── tasks/<task>.md               # latest handoff of a task
-│   ├── archive/<task>.md             # finished tasks
-│   ├── history/<task>/<created>.md   # previous handoffs (keep-N)
-│   ├── tips/<id>.md                  # project tips
-│   └── docs/<task>/<id>.md           # docs of a task
-└── global/
-    ├── tips/<id>.md                  # global tips
+└── <project>/
+    ├── tasks/<task>.md               # latest handoff of a task
+    ├── archive/<task>.md             # finished tasks
+    ├── history/<task>/<created>.md   # previous handoffs (keep-N)
+    └── docs/<task>/<id>.md           # docs of a task
 ```
 
 History file names are the `created` time in UTC (`20261001T071500Z.md`).
@@ -126,8 +117,8 @@ by: dashboard         # only when saved in the dashboard
 There are no machine paths, host names, task names (the file name is the task)
 or agent session ids. Only `baton save` and the dashboard write frontmatter; agents pass the
 body on stdin and `--title`. Fields added by other tools (Obsidian `tags`,
-`aliases`, ...) are ignored by baton and kept when it rewrites a handoff or a
-tip. Frontmatter is flat `key: value` lines; lists are `[a, b]` or block
+`aliases`, ...) are ignored by baton and kept when it rewrites a
+handoff. Frontmatter is flat `key: value` lines; lists are `[a, b]` or block
 lists (`- a` lines under the key). Other multi-line values (nested maps,
 `|` / `>` blocks) are kept as written. The body follows the
 template printed by `baton template` (Goal, State, Next steps, then the
@@ -135,34 +126,6 @@ optional Decisions, Context, Verify), with Next steps as an ordered
 checklist (`1. [ ]`, `[x]` once done); `save` warns about missing required
 sections and about a body over 2000 characters or with lines over 200
 characters (fenced code is not counted). Markdown is read with `\r\n` or `\n` and always written with `\n`.
-
-### Tips
-
-Tip frontmatter: `title`, `when`, `keywords`, `cites` (`file@commit`),
-`origin` (`session`/`failure`/`web`/`user`), `source` (`[project, commit, date]`),
-`status` (`active`/`verified`/`refuted`/`superseded`), `env` (`termux`,
-`darwin`, ...). Body: `Tip:`, `Why:`, `Verify:`. `tips new` warns about a title over 70
-characters or more than 8 keywords.
-
-Search scores keywords > title > when > body, matches simple word forms
-(English and Ukrainian endings, prefixes), hides refuted and superseded tips
-(`--all` shows them) and ranks verified tips higher. `--error` treats the
-query as error output: numbers and hashes are dropped and at least two terms
-must match.
-
-There are no agent hooks. Tips surface in two ways: `baton show` lists tips
-matching the task name, title and Context (or older Gotchas) section (titles
-only), and the installed instruction block plus the `/tips` skill tell the
-agent to run `baton tips search` before debugging.
-
-`tips = off` in the config turns both off: `baton show` lists no tips and
-`baton integrate NAME` (also run by `baton update`) installs neither the
-`/tips` skill nor the tips parts of the other skills and the instruction
-block, removing ones it installed before. `baton integrate NAME --no-tips` (`install.sh --no-tips`,
-`install.ps1 -NoTips`) writes `tips = off`; to turn tips back on set
-`tips = on` and run `baton integrate NAME` again. The dashboard shows no
-tips and has no Tip tab under `+` (it rereads the config, no restart
-needed). The `baton tips` commands keep working.
 
 ### Docs
 
@@ -182,7 +145,7 @@ docs and change any other doc only with the user's consent.
 
 Doc frontmatter: `title`, `origin` (optional), `created`, `updated`. The body is free Markdown; `docs new`
 and `docs edit` warn above 8000 characters. The task must exist; the id is a
-slug of the title (or `--id`), unique within the task, and never a task or tip
+slug of the title (or `--id`), unique within the task, and never a task
 name of the project, since `[[name]]` finds a task first. Docs have no history
 and no status: `docs edit` rewrites the file (`--expect` refuses it when the
 file changed since that version), and a doc that is no longer needed is
@@ -191,24 +154,22 @@ deleted. There are no global docs.
 ## CLI
 
 The project directory is the current directory or `--dir`. Every read command
-accepts `--json`. Report commands (`show`, `tasks`, `stale`, `tips search`)
+accepts `--json`. Report commands (`show`, `tasks`, `stale`)
 exit 0 on states such as "no handoff" and describe the state in the output;
 a non-zero exit means a real error.
 
 ```text
 baton save [@task] [--from PARENT] [--title T]   # body on stdin
-baton show [@task|FILE]                          # handoff + staleness + forks + docs + tips, or a STATE line
+baton show [@task|FILE]                          # handoff + staleness + forks + docs, or a STATE line
 baton tasks | done TASK | restore TASK | rename OLD NEW | history TASK [N] | stale FILE|@task
 baton pickup [PROJECT] [@task] [PROMPT] [--agent X] [--print]
 baton path set KEY DIR | list | prune
-baton tips search [--error] [--all] WORDS | show ID | new [--global] | verified ID |
-           refuted ID WHY | supersede OLD NEW | move ID global|project | list [--all]
 baton docs [list] [@task] | show @task ID | new @task [--id ID] [--title T] [--origin user|agent] |
            edit @task ID [--title T] [--expect VER] | delete @task ID
 baton dashboard [--port N] [--host H] [--no-open] [--background|--stop] [--json]
 baton service install|status|restart|uninstall [--dry-run]
 baton auth status|on|off|password|logout-all
-baton integrate claude|opencode|pi [--uninstall] [--force] [--no-tips]
+baton integrate claude|opencode|pi [--uninstall] [--force]
 baton config init|path
 baton template
 baton update [--check] [--force]
@@ -219,15 +180,13 @@ baton version
   none, and fails when there are several. Saving an archived task makes it
   active again. The previous handoff moves to `history/`, keeping `keep`
   entries.
-- Commands that read stdin (`save`, `docs new`, `docs edit`, `tips new`, `tips search --error`) exit 2
+- Commands that read stdin (`save`, `docs new`, `docs edit`) exit 2
   with a hint when stdin is a terminal instead of waiting for input.
 - `show` states: `CHOOSE TASK` (several tasks, none given), `NO TASK` (the
   task does not exist), `ARCHIVED` (the task is done), `NO HANDOFF` (nothing
   active).
 - `docs new` and `docs edit` read the body on stdin; it may start with
   frontmatter (`title`, `origin`), flags win.
-- `tips new` reads the tip on stdin; frontmatter fields may come from stdin or
-  from `--title --when --keywords --cites --origin --env`.
 
 ### Paths and pickup
 
@@ -268,7 +227,6 @@ Overrides: `BATON_CONFIG_DIR` (directory with `config` and `paths`),
 ```text
 root = ~/Sync/handoffs
 keep = 10
-tips = on
 obsidian.vault =
 obsidian.folder = baton
 dashboard.host = 127.0.0.1
@@ -338,20 +296,14 @@ written, and the editor shows the latest text, so the next Save replaces it
 knowingly. Size budgets show while typing and come back as warnings, not
 errors.
 
-Tips are edited there as well: `+` offers Task or Tip (a new tip gets
-`origin: user` and the project or global scope), and a tip panel has
-Verified, Refuted (asks for the reason), Edit and Delete. Edit changes the
-title, `when`, keywords and text, keeps the id and the other fields, and
-shows the diff before saving, since tips have no history.
-
 A task panel has Latest, History and Docs tabs. Docs lists the docs of that
 task with `+ Doc`; a doc opens in place with Copy, Edit and Delete. Edit saves
 without a diff, and a file changed in the meantime is not overwritten. A
 `[[id]]` link or a search hit on a doc opens the task on its Docs tab.
 
-In a handoff, doc or tip, `@task` links to a task of the same project and
-`[[name]]` (or `[[name|label]]`, as in Obsidian) to a task, else a doc, else a
-tip of the project or global; unknown names stay text. Keys: `/` search, `n` new
+In a handoff or doc, `@task` links to a task of the same project and
+`[[name]]` (or `[[name|label]]`, as in Obsidian) to a task, else a
+doc; unknown names stay text. Keys: `/` search, `n` new
 task in the picked project, `e` Edit, `f` Fork and `c` Copy in the open panel. The
 picked project is remembered in the browser, as are the hide-empty switch and
 opened completed groups. Projects with no active tasks are hidden by default
@@ -367,7 +319,7 @@ A project header shows the project directory on this machine and, when it is
 a git repository, an icon link to its `origin` remote (the first remote without
 `origin`) as `https://host/path`; local-path remotes get no link.
 
-With `obsidian.vault` set, the task and tip panels have an `obsidian` button
+With `obsidian.vault` set, the task panel has an `obsidian` button
 next to the agent buttons (`obsidian://open?vault=...&file=...`, the vault
 name being its folder name)
 that opens the file in the Obsidian app on the device running the browser,
@@ -397,19 +349,17 @@ protected by the ACLs of your profile.
 
 ## Integrations
 
-`baton integrate claude` writes `~/.claude/skills/{handoff,pickup,tips}/SKILL.md`
+`baton integrate claude` writes `~/.claude/skills/{handoff,pickup}/SKILL.md`
 and appends an instruction block to `~/.claude/CLAUDE.md`
 (`CLAUDE_CONFIG_DIR` is honored). `baton integrate opencode` writes
-`~/.config/opencode/commands/{handoff,pickup,tips}.md` and a block in
+`~/.config/opencode/commands/{handoff,pickup}.md` and a block in
 `~/.config/opencode/AGENTS.md`. `baton integrate pi` writes
-`~/.pi/agent/prompts/{handoff,pickup,tips}.md` (prompt templates, so the
-commands are `/handoff`, `/pickup`, `/tips`) and a block in
+`~/.pi/agent/prompts/{handoff,pickup}.md` (prompt templates, so the
+commands are `/handoff` and `/pickup`) and a block in
 `~/.pi/agent/AGENTS.md` (`PI_CODING_AGENT_DIR` is honored). Skills contain only Markdown and call `baton`
 from `PATH`; Claude Code skills need nothing but `Bash(baton *)`. The
 handoff skill keeps only what the next session needs; the pickup skill reads
-the docs the handoff links, not all of them. Tips parts of the embedded
-files sit between `<!-- tips -->` and `<!-- /tips -->` and are cut with tips
-off. Files not
+the docs the handoff links, not all of them. Files not
 written by baton are never overwritten without `--force`; `--uninstall`
 removes only baton's files and block. `baton update` refreshes installed
 integrations.

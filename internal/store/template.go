@@ -93,19 +93,3 @@ func MissingSections(body string) []string {
 	}
 	return out
 }
-
-// Section returns the text under "## name" up to the next "## " heading.
-func Section(body, name string) string {
-	var b strings.Builder
-	in := false
-	for _, l := range strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n") {
-		if h, ok := strings.CutPrefix(strings.TrimSpace(l), "## "); ok {
-			in = strings.EqualFold(strings.TrimSpace(h), name)
-			continue
-		}
-		if in {
-			b.WriteString(l + "\n")
-		}
-	}
-	return strings.TrimSpace(b.String())
-}

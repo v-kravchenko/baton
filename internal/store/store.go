@@ -18,7 +18,8 @@ import (
 	"github.com/v-kravchenko/baton/internal/fsutil"
 )
 
-// Global is the reserved root-level name for global tips.
+// Global is a reserved root-level name: baton up to 0.2.7 kept global tips
+// there, so it is never a project.
 const Global = "global"
 
 // HistoryStamp is the UTC layout of history file names.

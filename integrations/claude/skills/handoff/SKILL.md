@@ -31,7 +31,7 @@ write the handoff for that.
 Start from `baton show @task` (skip for a new task), but rewrite it, do not
 append: every old line passes the test again. Drop finished work, steps
 ticked `[x]`, decisions that are now visible in the code, and what git,
-CLAUDE.md/AGENTS.md, README<!-- tips -->, tips<!-- /tips --> or docs hold.
+CLAUDE.md/AGENTS.md, README or docs hold.
 
 ```bash
 baton save @task --title "Short title" <<'HANDOFF'
@@ -49,7 +49,7 @@ HANDOFF
 - Decisions: what still binds the next steps, with the reason, one line each.
   The user's answers in chat go here as their substance, not as quotes.
 - Context: traps and failed approaches the next session would repeat.
-- Point, do not copy: `path:line`, a commit, a URL, `[[doc-id]]`<!-- tips -->, a tip ID<!-- /tips -->.
+- Point, do not copy: `path:line`, a commit, a URL, `[[doc-id]]`.
 - `--title` (any language) is the subject, not the current step: `skills and
   docs rewrite`, not `Next: update the VPS`.
 - No passwords, tokens or personal data, here or in docs.
@@ -83,33 +83,6 @@ baton docs delete @task ID
 ```
 
 Doc ids are English: pass `--id` when the title is in another language.
-<!-- tips -->
-
-## 4. Tips: usually none
-
-For a non-obvious trap that would help sessions on other tasks too (a
-misleading error, a flag that does not work). Check `baton tips search WORDS`
-first; a wrong tip: save the new one, then `baton tips supersede OLD NEW`; one
-this session confirmed: `baton tips verified ID`. One fact per tip, `--global`
-if not specific to this project:
-
-```bash
-baton tips new <<'TIP'
----
-title: One-line summary, under 70 characters
-when: situation in which it applies
-keywords: [up, to, eight]
-origin: session
----
-Tip: what to do.
-Why: what happens otherwise and why.
-Verify: a quick command or check that proves it still holds.
-TIP
-```
-
-`origin`: `session` (found here), `failure` (an error hit), `web` (docs),
-`user` (the user said so).
-<!-- /tips -->
 
 ## Modes
 

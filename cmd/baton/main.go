@@ -45,8 +45,6 @@ func init() {
 		"template": {cmdTemplate, nil, "baton template"},
 		"config":   {cmdConfig, nil, "baton config init|path"},
 		"version":  {cmdVersion, nil, "baton version"},
-		"tips": {cmdTips, map[string]bool{"error": false, "all": false, "global": false, "title": true, "when": true,
-			"keywords": true, "cites": true, "origin": true, "env": true}, "baton tips search|list|show|new|verified|refuted|supersede|move"},
 		"docs": {cmdDocs, map[string]bool{"id": true, "title": true,
 			"origin": true, "expect": true}, "baton docs list|show|new|edit|delete @task [ID]"},
 		"path":   {cmdPath, nil, "baton path set KEY DIR | list | prune"},
@@ -55,8 +53,8 @@ func init() {
 			"baton dashboard [--port N] [--host H] [--no-open] [--background|--stop] [--json]"},
 		"service": {cmdService, map[string]bool{"dry-run": false}, "baton service install|status|restart|uninstall [--dry-run]"},
 		"auth":    {cmdAuth, nil, "baton auth status|on|off|password|logout-all"},
-		"integrate": {cmdIntegrate, map[string]bool{"uninstall": false, "force": false, "no-tips": false},
-			"baton integrate claude|opencode [--uninstall] [--force] [--no-tips]"},
+		"integrate": {cmdIntegrate, map[string]bool{"uninstall": false, "force": false},
+			"baton integrate claude|opencode|pi [--uninstall] [--force]"},
 	}
 }
 
@@ -68,14 +66,12 @@ usage:
   baton tasks | done TASK | restore TASK | rename OLD NEW | history TASK [N] | stale FILE
   baton pickup [PROJECT] [@task] [PROMPT] [--agent X] [--print]
   baton path set KEY DIR | list | prune
-  baton tips search [--error] WORDS | show ID | new [--global] | verified ID |
-             refuted ID WHY | supersede OLD NEW | move ID global|project | list
   baton docs [list] | show ID | new [--id ID] [--title T] [--origin user|agent] |
              edit ID [--expect VER] | delete ID     body from stdin
   baton dashboard [--port N] [--host H] [--no-open] [--background|--stop]
   baton service install|status|restart|uninstall [--dry-run]
   baton auth status|on|off|password|logout-all
-  baton integrate claude|opencode [--uninstall] [--no-tips]
+  baton integrate claude|opencode|pi [--uninstall]
   baton config init|path
   baton template
   baton update [--check]

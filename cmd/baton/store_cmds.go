@@ -185,16 +185,9 @@ type showResult struct {
 	Archived  []handoffJSON      `json:"archived"`
 	Forks     []string           `json:"forks,omitempty"`
 	Staleness *gitinfo.Staleness `json:"staleness,omitempty"`
-	Tips      []tipRef           `json:"tips,omitempty"`
 	Docs      []docRef           `json:"docs,omitempty"`
 	Warnings  []string           `json:"warnings,omitempty"`
 	handoff   *store.Handoff
-}
-
-type tipRef struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
-	Scope string `json:"scope"`
 }
 
 func cmdShow(app *App, a *args) error {
@@ -288,7 +281,6 @@ func buildShow(app *App, st *store.Store, p, task string) (*showResult, error) {
 	r.Forks = st.Forks(p, h.Task)
 	s := gitinfo.Stale(app.Cwd, h.Branch, h.Commit)
 	r.Staleness = &s
-	r.Tips = app.tipsForHandoff(p, h)
 	r.Docs = app.docsForHandoff(p, h)
 	return r, nil
 }
@@ -353,12 +345,7 @@ func printShow(app *App, r *showResult) {
 			}
 		}
 	}
-	if len(r.Tips) > 0 {
-		app.printf("\ntips that may apply (full text: baton tips show ID):\n")
-		for _, t := range r.Tips {
-			app.printf("  %s: %s\n", t.ID, t.Title)
-		}
-	}
+
 	printWarnings(app, r.Warnings)
 	app.printf("\n---\n\n%s", h.Body)
 	if !strings.HasSuffix(h.Body, "\n") {

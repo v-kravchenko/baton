@@ -193,9 +193,6 @@ func TestMissingSections(t *testing.T) {
 	if m := MissingSections("## goal\n## State\n"); len(m) != 1 || m[0] != "Next steps" {
 		t.Errorf("missing = %v", m)
 	}
-	if g := Section(Template, "context"); !strings.HasPrefix(g, "Optional.") {
-		t.Errorf("section = %q", g)
-	}
 }
 
 func TestSizeWarnings(t *testing.T) {

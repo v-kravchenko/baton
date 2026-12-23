@@ -25,15 +25,11 @@ const Marker = "managed by baton integrate"
 const (
 	blockBegin = "<!-- baton:begin (managed by baton integrate) -->"
 	blockEnd   = "<!-- baton:end -->"
-	tipsBegin  = "<!-- tips -->"
-	tipsEnd    = "<!-- /tips -->"
 )
 
 // File maps an embedded file to a path under the agent's config directory.
-// A Tips file is installed only with tips on.
 type File struct {
 	Src, Dst string
-	Tips     bool
 }
 
 // Integration is one agent.
@@ -42,6 +38,9 @@ type Integration struct {
 	Base  func(home string) string // agent config directory
 	Files []File
 	Block File // instruction block appended to an existing instructions file
+	// Obsolete files were installed by older versions; Install and Uninstall
+	// remove them if baton wrote them.
+	Obsolete []string
 }
 
 // Registry lists the supported agents.
@@ -55,11 +54,11 @@ var Registry = []Integration{
 			return filepath.Join(home, ".claude")
 		},
 		Files: []File{
-			{"claude/skills/handoff/SKILL.md", "skills/handoff/SKILL.md", false},
-			{"claude/skills/pickup/SKILL.md", "skills/pickup/SKILL.md", false},
-			{"claude/skills/tips/SKILL.md", "skills/tips/SKILL.md", true},
+			{"claude/skills/handoff/SKILL.md", "skills/handoff/SKILL.md"},
+			{"claude/skills/pickup/SKILL.md", "skills/pickup/SKILL.md"},
 		},
-		Block: File{"claude/CLAUDE.md", "CLAUDE.md", false},
+		Block:    File{"claude/CLAUDE.md", "CLAUDE.md"},
+		Obsolete: []string{"skills/tips/SKILL.md"},
 	},
 	{
 		Name: "opencode",
@@ -70,11 +69,11 @@ var Registry = []Integration{
 			return filepath.Join(home, ".config", "opencode")
 		},
 		Files: []File{
-			{"opencode/commands/handoff.md", "commands/handoff.md", false},
-			{"opencode/commands/pickup.md", "commands/pickup.md", false},
-			{"opencode/commands/tips.md", "commands/tips.md", true},
+			{"opencode/commands/handoff.md", "commands/handoff.md"},
+			{"opencode/commands/pickup.md", "commands/pickup.md"},
 		},
-		Block: File{"opencode/AGENTS.md", "AGENTS.md", false},
+		Block:    File{"opencode/AGENTS.md", "AGENTS.md"},
+		Obsolete: []string{"commands/tips.md"},
 	},
 	{
 		Name: "pi",
@@ -85,11 +84,11 @@ var Registry = []Integration{
 			return filepath.Join(home, ".pi", "agent")
 		},
 		Files: []File{
-			{"pi/prompts/handoff.md", "prompts/handoff.md", false},
-			{"pi/prompts/pickup.md", "prompts/pickup.md", false},
-			{"pi/prompts/tips.md", "prompts/tips.md", true},
+			{"pi/prompts/handoff.md", "prompts/handoff.md"},
+			{"pi/prompts/pickup.md", "prompts/pickup.md"},
 		},
-		Block: File{"pi/AGENTS.md", "AGENTS.md", false},
+		Block:    File{"pi/AGENTS.md", "AGENTS.md"},
+		Obsolete: []string{"prompts/tips.md"},
 	},
 }
 
@@ -112,44 +111,6 @@ func Get(name string) (Integration, error) {
 	return Integration{}, fmt.Errorf("unknown integration %q (have: %s)", name, strings.Join(Names(), ", "))
 }
 
-// Read returns an embedded file as installed: with tips off the text between
-// tips markers is cut, with tips on only the markers are.
-func Read(src string, tips bool) ([]byte, error) {
-	data, err := files.ReadFile(src)
-	if err != nil {
-		return nil, err
-	}
-	return []byte(cutTips(string(data), tips)), nil
-}
-
-// cutTips removes the tips markers, and with tips off what they enclose. A
-// marker or cut that fills whole lines takes its line break along.
-func cutTips(text string, tips bool) string {
-	cut := func(text string, i, j int) string {
-		if (i == 0 || text[i-1] == '\n') && j < len(text) && text[j] == '\n' {
-			j++
-		}
-		return text[:i] + text[j:]
-	}
-	for {
-		i := strings.Index(text, tipsBegin)
-		if i < 0 {
-			return text
-		}
-		j := strings.Index(text[i:], tipsEnd)
-		if j < 0 {
-			return text
-		}
-		j += i
-		if tips {
-			text = cut(text, j, j+len(tipsEnd))
-			text = cut(text, i, i+len(tipsBegin))
-		} else {
-			text = cut(text, i, j+len(tipsEnd))
-		}
-	}
-}
-
 // Installed reports whether any managed file of the integration exists.
 func (in Integration) Installed(home string) bool {
 	base := in.Base(home)
@@ -162,25 +123,23 @@ func (in Integration) Installed(home string) bool {
 }
 
 // Install writes the files and the instruction block. Existing files not
-// written by baton are left alone unless force is set. With tips off the
-// Tips files are removed (if baton wrote them) and the tips parts are cut
-// from the rest.
+// written by baton are left alone unless force is set. Obsolete files
+// baton wrote are removed.
 // It returns the paths written and removed.
-func (in Integration) Install(home string, force, tips bool) (written, removed []string, err error) {
+func (in Integration) Install(home string, force bool) (written, removed []string, err error) {
 	base := in.Base(home)
 	var errs []error
-	for _, f := range in.Files {
-		if f.Tips && !tips {
-			ok, err := removeManaged(base, f.Dst)
-			if err != nil {
-				return written, removed, err
-			}
-			if ok {
-				removed = append(removed, filepath.Join(base, f.Dst))
-			}
-			continue
+	for _, dst := range in.Obsolete {
+		ok, err := removeManaged(base, dst)
+		if err != nil {
+			return written, removed, err
 		}
-		data, err := Read(f.Src, tips)
+		if ok {
+			removed = append(removed, filepath.Join(base, dst))
+		}
+	}
+	for _, f := range in.Files {
+		data, err := files.ReadFile(f.Src)
 		if err != nil {
 			return written, removed, err
 		}
@@ -194,7 +153,7 @@ func (in Integration) Install(home string, force, tips bool) (written, removed [
 		}
 		written = append(written, dst)
 	}
-	block, err := Read(in.Block.Src, tips)
+	block, err := files.ReadFile(in.Block.Src)
 	if err != nil {
 		return written, removed, err
 	}
@@ -210,13 +169,17 @@ func (in Integration) Install(home string, force, tips bool) (written, removed [
 func (in Integration) Uninstall(home string) ([]string, error) {
 	base := in.Base(home)
 	var removed []string
+	dsts := append([]string{}, in.Obsolete...)
 	for _, f := range in.Files {
-		ok, err := removeManaged(base, f.Dst)
+		dsts = append(dsts, f.Dst)
+	}
+	for _, dst := range dsts {
+		ok, err := removeManaged(base, dst)
 		if err != nil {
 			return removed, err
 		}
 		if ok {
-			removed = append(removed, filepath.Join(base, f.Dst))
+			removed = append(removed, filepath.Join(base, dst))
 		}
 	}
 	dst := filepath.Join(base, in.Block.Dst)

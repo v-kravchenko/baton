@@ -13,7 +13,6 @@ import (
 
 	"github.com/v-kravchenko/baton/internal/config"
 	"github.com/v-kravchenko/baton/internal/store"
-	"github.com/v-kravchenko/baton/internal/tips"
 )
 
 type env struct {
@@ -26,17 +25,15 @@ func newEnv(t *testing.T, auth bool) *env {
 	root, state := t.TempDir(), t.TempDir()
 	now := func() time.Time { return time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC) }
 	st := &store.Store{Root: root, LockDir: state, Keep: 5, Now: now}
-	ts := &tips.Store{Root: root, LockDir: state, Now: now}
 	cfg := config.Defaults("/home/u")
 	cfg.Root, cfg.Auth = root, auth
 	cfg.Agents = config.DefaultAgents
 	cfg.DefaultAgent = "claude"
 	cfg.PublicURL = "https://baton.example.com"
 	dirs := config.Dirs{Home: "/home/u", Config: t.TempDir(), State: state}
-	s := New(cfg, dirs, st, ts, "test")
+	s := New(cfg, dirs, st, "test")
 	st.Save("api", "auth", store.SaveInput{Body: "## Goal\nfirst\n", Title: "Auth"})
 	st.Save("api", "auth", store.SaveInput{Body: "## Goal\nsecond\n"})
-	ts.New(tips.NewInput{Scope: "api", Title: "Flock on NFS", Body: "Tip: x\nVerify: y\n"})
 	return &env{t: t, srv: s, h: s.Handler()}
 }
 
@@ -115,9 +112,6 @@ func TestLocalAccessAndCSRF(t *testing.T) {
 	}
 	if w := e.do("GET", "/api/search?q=second", "", local); !strings.Contains(w.Body.String(), `"task":"login"`) {
 		t.Errorf("search = %s", w.Body)
-	}
-	if w := e.do("DELETE", "/api/tips/api/flock-on-nfs", "", local, header(csrfHeader, csrf)); w.Code != 200 {
-		t.Errorf("delete tip = %d %s", w.Code, w.Body)
 	}
 	if w := e.do("GET", "/api/projects/..%2fetc", "", local); w.Code != 404 {
 		t.Errorf("traversal = %d", w.Code)
@@ -334,7 +328,6 @@ func TestObsidianLinks(t *testing.T) {
 	folder := filepath.Base(e.srv.Cfg.Root)
 	for path, file := range map[string]string{
 		"/api/projects/api/tasks/auth": folder + "%2Fapi%2Ftasks%2Fauth.md",
-		"/api/tips/api/flock-on-nfs":   folder + "%2Fapi%2Ftips%2Fflock-on-nfs.md",
 	} {
 		m := decode(t, e.do("GET", path, "", local))
 		if got, want := m["obsidian"], "obsidian://open?vault="+url.QueryEscape(filepath.Base(e.srv.Cfg.ObsidianVault))+"&file="+file; got != want {
@@ -382,70 +375,6 @@ func TestWriteAPI(t *testing.T) {
 	}
 	if w := e.do("GET", "/api/template", "", local); w.Code != 200 || !strings.Contains(w.Body.String(), "max_chars") {
 		t.Errorf("template: %d", w.Code)
-	}
-}
-
-func TestTipWriteAPI(t *testing.T) {
-	e := newEnv(t, false)
-	csrf := decode(t, e.do("GET", "/api/session", "", local))["csrf"].(string)
-	tok := header(csrfHeader, csrf)
-	w := e.do("POST", "/api/tips", `{"scope":"api","title":"Mine","keywords":["a"],"body":"Tip: t\nWhy: w\nVerify: v\n"}`, local, tok)
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `"origin":"user"`) || !strings.Contains(w.Body.String(), `"warnings":[]`) {
-		t.Fatalf("new: %d %s", w.Code, w.Body.String())
-	}
-	if w := e.do("POST", "/api/tips", `{"scope":"nope","title":"x","body":"y"}`, local, tok); w.Code != 400 {
-		t.Errorf("new in a missing project: %d", w.Code)
-	}
-	ver := decode(t, e.do("GET", "/api/tips/api/mine", "", local))["version"].(string)
-	edit := `{"title":"Mine 2","keywords":["a","b"],"body":"Tip: t2\nWhy: w\nVerify: v\n","version":"` + ver + `"`
-	w = e.do("PUT", "/api/tips/api/mine", edit+`,"preview":true}`, local, tok)
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `"op":"+","text":"Tip: t2"`) {
-		t.Fatalf("preview: %d %s", w.Code, w.Body.String())
-	}
-	if d := decode(t, e.do("GET", "/api/tips/api/mine", "", local)); d["version"] != ver {
-		t.Error("preview wrote the file")
-	}
-	if w := e.do("PUT", "/api/tips/api/mine", edit+`}`, local, tok); w.Code != 200 || !strings.Contains(w.Body.String(), `"title":"Mine 2"`) {
-		t.Fatalf("edit: %d %s", w.Code, w.Body.String())
-	}
-	if w := e.do("PUT", "/api/tips/api/mine", edit+`}`, local, tok); w.Code != 409 {
-		t.Errorf("stale edit: %d", w.Code)
-	}
-	if w := e.do("POST", "/api/tips/api/mine/verified", "", local, tok); w.Code != 200 || !strings.Contains(w.Body.String(), `"status":"verified"`) {
-		t.Errorf("verified: %d %s", w.Code, w.Body.String())
-	}
-	if w := e.do("POST", "/api/tips/api/mine/refuted", `{"why":""}`, local, tok); w.Code != 400 {
-		t.Errorf("refuted without a reason: %d", w.Code)
-	}
-	if w := e.do("POST", "/api/tips/api/mine/refuted", `{"why":"wrong"}`, local, tok); w.Code != 200 || !strings.Contains(w.Body.String(), `"status":"refuted"`) {
-		t.Errorf("refuted: %d %s", w.Code, w.Body.String())
-	}
-}
-
-func TestTipsOff(t *testing.T) {
-	e := newEnv(t, false)
-	if !strings.Contains(e.do("GET", "/api/projects", "", local).Body.String(), `"tips":true`) {
-		t.Fatal("tips not on by default")
-	}
-	// The config is reloaded, so turning tips off needs no restart.
-	cfg := e.srv.Cfg
-	cfg.Tips = false
-	e.srv.LoadConfig = func() (config.Config, error) { return cfg, nil }
-	e.srv.checked = time.Time{}
-	if b := e.do("GET", "/api/projects", "", local).Body.String(); !strings.Contains(b, `"tips":false`) || !strings.Contains(b, `"global_tips":0`) || strings.Contains(b, `"tips":1`) {
-		t.Errorf("projects: %s", b)
-	}
-	for _, path := range []string{"/api/projects/api", "/api/tips", "/api/search?q=flock"} {
-		if b := e.do("GET", path, "", local).Body.String(); strings.Contains(b, "flock") {
-			t.Errorf("%s lists tips: %s", path, b)
-		}
-	}
-	csrf := decode(t, e.do("GET", "/api/session", "", local))["csrf"].(string)
-	if w := e.do("POST", "/api/tips", `{"scope":"api","title":"Mine","body":"Tip: t\n"}`, local, header(csrfHeader, csrf)); w.Code != 404 {
-		t.Errorf("new tip with tips off: %d", w.Code)
-	}
-	if w := e.do("GET", "/api/tips/api/flock-on-nfs", "", local); w.Code != 404 {
-		t.Errorf("get tip with tips off: %d", w.Code)
 	}
 }
 

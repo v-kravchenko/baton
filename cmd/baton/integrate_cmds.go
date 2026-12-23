@@ -28,14 +28,7 @@ func cmdIntegrate(app *App, a *args) error {
 		}
 		return removeAgent(app, in.Name)
 	}
-	tips := app.Cfg.Tips
-	if a.bools["no-tips"] {
-		if err := tipsOff(app); err != nil {
-			return err
-		}
-		tips = false
-	}
-	written, removed, err := in.Install(app.Dirs.Home, a.bools["force"], tips)
+	written, removed, err := in.Install(app.Dirs.Home, a.bools["force"])
 	for _, w := range written {
 		app.printf("wrote %s\n", w)
 	}
@@ -51,10 +44,7 @@ func cmdIntegrate(app *App, a *args) error {
 	if _, lerr := exec.LookPath("baton"); lerr != nil {
 		app.warnf("baton is not on PATH; the %s skills call `baton` and will fail until it is", in.Name)
 	}
-	cmds := "/handoff, /pickup and /tips are"
-	if !tips {
-		cmds = "/handoff and /pickup are"
-	}
+	const cmds = "/handoff and /pickup are"
 	switch in.Name {
 	case "claude":
 		app.printf("Claude Code: %s available in new sessions\n", cmds)
@@ -63,23 +53,6 @@ func cmdIntegrate(app *App, a *args) error {
 	case "pi":
 		app.printf("pi: %s available in new sessions\n", cmds)
 	}
-	return nil
-}
-
-// tipsOff writes tips = off to the config, so baton update keeps tips out
-// of the integrations it refreshes.
-func tipsOff(app *App) error {
-	file := app.Dirs.ConfigFile()
-	if _, err := config.EnsureFile(file); err != nil {
-		return err
-	}
-	if !app.Cfg.Tips {
-		return nil
-	}
-	if err := config.SetKey(file, "tips", "off"); err != nil {
-		return err
-	}
-	app.printf("set tips = off in %s\n", file)
 	return nil
 }
 

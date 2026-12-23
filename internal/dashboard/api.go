@@ -14,7 +14,6 @@ import (
 	"github.com/v-kravchenko/baton/internal/docs"
 	"github.com/v-kravchenko/baton/internal/gitinfo"
 	"github.com/v-kravchenko/baton/internal/store"
-	"github.com/v-kravchenko/baton/internal/tips"
 )
 
 type taskJSON struct {
@@ -31,34 +30,6 @@ type taskJSON struct {
 func taskOf(h *store.Handoff) taskJSON {
 	return taskJSON{Task: h.Task, Title: h.Title, Created: h.Created, Branch: h.Branch, Commit: h.Commit, From: h.From, Archived: h.Archived,
 		By: h.FM.Get("by")}
-}
-
-type tipJSON struct {
-	ID       string   `json:"id"`
-	Scope    string   `json:"scope"`
-	Title    string   `json:"title"`
-	When     string   `json:"when,omitempty"`
-	Keywords []string `json:"keywords,omitempty"`
-	Status   string   `json:"status"`
-	Origin   string   `json:"origin,omitempty"`
-	Source   []string `json:"source,omitempty"`
-	Env      []string `json:"env,omitempty"`
-	Cites    []string `json:"cites,omitempty"`
-	Updated  string   `json:"updated,omitempty"`
-	Body     string   `json:"body,omitempty"`
-}
-
-func tipOf(t *tips.Tip, body bool) tipJSON {
-	j := tipJSON{ID: t.ID, Scope: t.Scope, Title: t.Title, When: t.When, Keywords: t.Keywords, Status: t.Status,
-		Origin: t.Origin, Source: t.Source, Env: t.Env, Cites: t.Cites}
-	// Tips carry only a date; the file time gives "5m ago" like handoffs.
-	if fi, err := os.Stat(t.Path); err == nil {
-		j.Updated = fi.ModTime().Format(time.RFC3339)
-	}
-	if body {
-		j.Body = t.Body
-	}
-	return j
 }
 
 func (s *Server) paths() config.Paths {
@@ -94,7 +65,6 @@ func (s *Server) apiProjects(w http.ResponseWriter, r *http.Request) (any, error
 		Repo      string     `json:"repo,omitempty"`
 		Tasks     []taskJSON `json:"tasks"`
 		Archived  int        `json:"archived"`
-		Tips      int        `json:"tips"`
 		Conflicts int        `json:"conflicts"`
 		Updated   time.Time  `json:"updated"`
 	}
@@ -102,8 +72,7 @@ func (s *Server) apiProjects(w http.ResponseWriter, r *http.Request) (any, error
 	for _, p := range s.Store.Projects() {
 		active, _ := s.Store.Tasks(p)
 		archived, _ := s.Store.Archived(p)
-		ts, _ := s.tipList(p)
-		pj := proj{Key: p, Dir: paths[p], Tasks: []taskJSON{}, Archived: len(archived), Tips: len(ts), Conflicts: len(s.Store.Conflicts(p))}
+		pj := proj{Key: p, Dir: paths[p], Tasks: []taskJSON{}, Archived: len(archived), Conflicts: len(s.Store.Conflicts(p))}
 		if pj.Dir != "" {
 			pj.Repo = gitinfo.RemoteURL(pj.Dir)
 		}
@@ -121,8 +90,7 @@ func (s *Server) apiProjects(w http.ResponseWriter, r *http.Request) (any, error
 		out = append(out, pj)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Updated.After(out[j].Updated) })
-	global, _ := s.tipList(store.Global)
-	return map[string]any{"projects": out, "global_tips": len(global), "tips": s.cfg().Tips, "root": s.cfg().Root, "home": s.Dirs.Home}, nil
+	return map[string]any{"projects": out, "root": s.cfg().Root, "home": s.Dirs.Home}, nil
 }
 
 func (s *Server) apiProject(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -138,16 +106,11 @@ func (s *Server) apiProject(w http.ResponseWriter, r *http.Request) (any, error)
 	if err != nil {
 		return nil, err
 	}
-	ts, err := s.tipList(p)
-	if err != nil {
-		return nil, err
-	}
-	tips.Sort(ts)
 	ds, err := s.Docs.List(p, "")
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]any{"key": p, "dir": s.paths()[p], "tasks": []taskJSON{}, "archived": []taskJSON{}, "tips": []tipJSON{}, "docs": docList(ds),
+	out := map[string]any{"key": p, "dir": s.paths()[p], "tasks": []taskJSON{}, "archived": []taskJSON{}, "docs": docList(ds),
 		"conflicts": nonNil(s.Store.Conflicts(p))}
 	var a, b []taskJSON
 	for _, h := range active {
@@ -156,18 +119,11 @@ func (s *Server) apiProject(w http.ResponseWriter, r *http.Request) (any, error)
 	for _, h := range archived {
 		b = append(b, taskOf(h))
 	}
-	var tj []tipJSON
-	for _, t := range ts {
-		tj = append(tj, tipOf(t, false))
-	}
 	if a != nil {
 		out["tasks"] = a
 	}
 	if b != nil {
 		out["archived"] = b
-	}
-	if tj != nil {
-		out["tips"] = tj
 	}
 	return out, nil
 }
@@ -335,7 +291,7 @@ func (s *Server) apiSlug(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	words := tips.Words(r.URL.Query().Get("title"))
+	words := store.Words(r.URL.Query().Get("title"))
 	if words == "" {
 		return map[string]string{"task": ""}, nil
 	}
@@ -487,199 +443,6 @@ func (s *Server) apiRename(w http.ResponseWriter, r *http.Request) (any, error) 
 	return map[string]any{"task": n, "forks_updated": forks}, nil
 }
 
-func (s *Server) tipScopes(r *http.Request) []string {
-	if p := r.URL.Query().Get("project"); p != "" {
-		if k, err := store.TaskName(p); err == nil {
-			return []string{k, store.Global}
-		}
-		return []string{store.Global}
-	}
-	return s.Tips.Scopes()
-}
-
-// tipList lists the tips of scopes; none with tips = off.
-func (s *Server) tipList(scopes ...string) ([]*tips.Tip, error) {
-	if !s.cfg().Tips {
-		return nil, nil
-	}
-	return s.Tips.List(scopes...)
-}
-
-// tipsOn answers 404 for a single-tip request with tips = off.
-func (s *Server) tipsOn(h func(http.ResponseWriter, *http.Request) (any, error)) func(http.ResponseWriter, *http.Request) (any, error) {
-	return func(w http.ResponseWriter, r *http.Request) (any, error) {
-		if !s.cfg().Tips {
-			return nil, errStatus(http.StatusNotFound, "tips are off (tips = off in the config)")
-		}
-		return h(w, r)
-	}
-}
-
-func (s *Server) apiTips(w http.ResponseWriter, r *http.Request) (any, error) {
-	all, err := s.tipList(s.tipScopes(r)...)
-	if err != nil {
-		return nil, err
-	}
-	out := []tipJSON{}
-	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	if q == "" {
-		tips.Sort(all)
-		for _, t := range all {
-			out = append(out, tipOf(t, false))
-		}
-		return out, nil
-	}
-	for _, res := range tips.Search(all, q, tips.Options{All: true, Limit: 50}) {
-		out = append(out, tipOf(res.Tip, false))
-	}
-	return out, nil
-}
-
-func (s *Server) tipParam(r *http.Request) (*tips.Tip, error) {
-	scope, err := store.TaskName(r.PathValue("scope"))
-	if err != nil {
-		return nil, errStatus(http.StatusNotFound, "no such tip")
-	}
-	t, err := s.Tips.Get(r.PathValue("id"), scope)
-	if err != nil {
-		return nil, errStatus(http.StatusNotFound, "no such tip")
-	}
-	return t, nil
-}
-
-func (s *Server) apiTip(w http.ResponseWriter, r *http.Request) (any, error) {
-	t, err := s.tipParam(r)
-	if err != nil {
-		return nil, err
-	}
-	j := tipOf(t, true)
-	return map[string]any{"tip": j, "version": t.Version, "superseded_by": t.FM.Get("superseded_by"), "verified": t.FM.Get("verified"),
-		"obsidian": s.cfg().ObsidianURL(t.Path)}, nil
-}
-
-type tipEditJSON struct {
-	Scope    string   `json:"scope"`
-	Title    string   `json:"title"`
-	When     string   `json:"when"`
-	Keywords []string `json:"keywords"`
-	Body     string   `json:"body"`
-	Version  string   `json:"version"`
-	Preview  bool     `json:"preview"`
-	Why      string   `json:"why"`
-}
-
-func decodeTip(r *http.Request) (tipEditJSON, error) {
-	var in tipEditJSON
-	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		return in, errStatus(http.StatusBadRequest, "bad request")
-	}
-	return in, nil
-}
-
-// apiTipNew writes a tip with origin: user in a project or global scope.
-func (s *Server) apiTipNew(w http.ResponseWriter, r *http.Request) (any, error) {
-	in, err := decodeTip(r)
-	if err != nil {
-		return nil, err
-	}
-	scope, err := store.TaskName(in.Scope)
-	if err != nil || (scope != store.Global && !s.Store.Exists(scope)) {
-		return nil, errStatus(http.StatusBadRequest, "no such project")
-	}
-	nin := tips.NewInput{Scope: scope, Title: in.Title, When: in.When, Keywords: in.Keywords, Body: in.Body, Origin: "user"}
-	lookup := []string{store.Global}
-	if scope != store.Global {
-		nin.Project = scope
-		lookup = []string{scope, store.Global}
-		if dir := s.paths()[scope]; dir != "" {
-			if info, ok := gitinfo.Read(dir); ok {
-				nin.Commit = info.Commit
-			}
-		}
-	}
-	// A body starting with "---" would be read as frontmatter: keep it text.
-	if strings.HasPrefix(strings.TrimSpace(nin.Body), "---") {
-		nin.Body = "\n" + nin.Body
-	}
-	t, warns, err := s.Tips.New(nin, lookup...)
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{"tip": tipOf(t, false), "warnings": nonNil(warns)}, nil
-}
-
-// apiTipEdit saves a tip, or with "preview" returns the diff the save would make.
-func (s *Server) apiTipEdit(w http.ResponseWriter, r *http.Request) (any, error) {
-	t, err := s.tipParam(r)
-	if err != nil {
-		return nil, err
-	}
-	in, err := decodeTip(r)
-	if err != nil {
-		return nil, err
-	}
-	if in.Version == "" {
-		return nil, errStatus(http.StatusBadRequest, "version is required")
-	}
-	ein := tips.EditInput{Title: in.Title, When: in.When, Keywords: in.Keywords, Body: in.Body, Expect: in.Version}
-	if in.Preview {
-		if t.Version != in.Version {
-			return nil, errStatus(http.StatusConflict, "the tip changed since it was opened")
-		}
-		old, err := os.ReadFile(t.Path)
-		if err != nil {
-			return nil, err
-		}
-		data, warns, err := tips.Edited(t, ein)
-		if err != nil {
-			return nil, err
-		}
-		return map[string]any{"lines": Diff(string(old), string(data)), "warnings": nonNil(warns)}, nil
-	}
-	nt, warns, err := s.Tips.Edit(t, ein)
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{"tip": tipOf(nt, false), "warnings": nonNil(warns)}, nil
-}
-
-func (s *Server) apiTipVerified(w http.ResponseWriter, r *http.Request) (any, error) {
-	t, err := s.tipParam(r)
-	if err != nil {
-		return nil, err
-	}
-	if err := s.Tips.SetVerified(t); err != nil {
-		return nil, err
-	}
-	return tipOf(t, false), nil
-}
-
-func (s *Server) apiTipRefuted(w http.ResponseWriter, r *http.Request) (any, error) {
-	t, err := s.tipParam(r)
-	if err != nil {
-		return nil, err
-	}
-	in, err := decodeTip(r)
-	if err != nil {
-		return nil, err
-	}
-	if err := s.Tips.SetRefuted(t, in.Why); err != nil {
-		return nil, err
-	}
-	return tipOf(t, false), nil
-}
-
-func (s *Server) apiTipDelete(w http.ResponseWriter, r *http.Request) (any, error) {
-	t, err := s.tipParam(r)
-	if err != nil {
-		return nil, err
-	}
-	if err := s.Tips.Delete(t); err != nil {
-		return nil, err
-	}
-	return map[string]bool{"ok": true}, nil
-}
-
 func (s *Server) apiSearch(w http.ResponseWriter, r *http.Request) (any, error) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	type hit struct {
@@ -687,11 +450,11 @@ func (s *Server) apiSearch(w http.ResponseWriter, r *http.Request) (any, error) 
 		Task    taskJSON `json:"task"`
 		Snippet string   `json:"snippet,omitempty"`
 	}
-	out := map[string]any{"tasks": []hit{}, "tips": []tipJSON{}, "docs": []docJSON{}}
+	out := map[string]any{"tasks": []hit{}, "docs": []docJSON{}}
 	if q == "" {
 		return out, nil
 	}
-	words := tips.Tokens(q)
+	words := store.Tokens(q)
 	var hits []hit
 	for _, p := range s.Store.Projects() {
 		for _, list := range [][]*store.Handoff{must(s.Store.Tasks(p)), must(s.Store.Archived(p))} {
@@ -726,14 +489,6 @@ func (s *Server) apiSearch(w http.ResponseWriter, r *http.Request) (any, error) 
 	}
 	if dj != nil {
 		out["docs"] = dj
-	}
-	allTips, _ := s.tipList(s.Tips.Scopes()...)
-	var tj []tipJSON
-	for _, res := range tips.Search(allTips, q, tips.Options{All: true, Limit: 30}) {
-		tj = append(tj, tipOf(res.Tip, false))
-	}
-	if tj != nil {
-		out["tips"] = tj
 	}
 	return out, nil
 }

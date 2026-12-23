@@ -3,7 +3,7 @@
   --accent: #2f6fdd; --accentbg: #e8f0fd; --code: #eff1f4; --warn: #b3261e;
   --arch: #8a6d1d; --archbg: #fbf3dc; --addbg: #dcf5e3; --delbg: #fbe1e1;
   --branchbg: #dcf1e2; --branchfg: #1d6b37; --commitbg: #ece6f7; --commitfg: #5b3f97;
-  --mark: #fff0a8; --ok: #1f9d55; --tipbg: #fdf1d6; --tipfg: #8a5a00;
+  --mark: #fff0a8; --ok: #1f9d55;
   --hl-k: #0b5cad; --hl-s: #1d6b37; --hl-c: #6b7581; --hl-n: #5b3f97; --hl-f: #0e7c6b;
 }
 /* Theme: auto (system), or data-theme="light"/"dark" on <html> from the header button. */
@@ -15,7 +15,7 @@
     --accent: #6ea0f5; --accentbg: #2a3a55; --code: #36393e; --warn: #f28b82;
     --arch: #e0c46c; --archbg: #3d3522; --addbg: #23402b; --delbg: #4a2626;
     --branchbg: #22402d; --branchfg: #9fd9b0; --commitbg: #3a3050; --commitfg: #cbb8f2;
-    --mark: #5a4b12; --ok: #5fcf8a; --tipbg: #3d3320; --tipfg: #f0c872;
+    --mark: #5a4b12; --ok: #5fcf8a;
     --hl-k: #8ab4f8; --hl-s: #9fd9b0; --hl-c: #979ea8; --hl-n: #cbb8f2; --hl-f: #4ec9b0;
   }
 }
@@ -26,7 +26,7 @@
   --accent: #6ea0f5; --accentbg: #2a3a55; --code: #36393e; --warn: #f28b82;
   --arch: #e0c46c; --archbg: #3d3522; --addbg: #23402b; --delbg: #4a2626;
   --branchbg: #22402d; --branchfg: #9fd9b0; --commitbg: #3a3050; --commitfg: #cbb8f2;
-  --mark: #5a4b12; --ok: #5fcf8a; --tipbg: #3d3320; --tipfg: #f0c872;
+  --mark: #5a4b12; --ok: #5fcf8a;
   --hl-k: #8ab4f8; --hl-s: #9fd9b0; --hl-c: #979ea8; --hl-n: #cbb8f2; --hl-f: #4ec9b0;
 }
 :root[data-theme="light"] { color-scheme: light; }
@@ -38,7 +38,7 @@ body { margin: 0; background: var(--bg); color: var(--fg);
 /* Column filling the viewport: the footer sits at the bottom even when the list is short. */
 main { max-width: 1240px; margin: 0 auto; padding: 18px; min-height: 100vh;
   display: flex; flex-direction: column; }
-/* Sidebar (search, All, projects, Global tips) and the picked projects in one column. */
+/* Sidebar (search, All, projects) and the picked projects in one column. */
 .layout { display: flex; align-items: flex-start; gap: 18px; }
 #side { flex: none; width: 240px; position: sticky; top: 18px; max-height: calc(100vh - 36px);
   overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
@@ -98,9 +98,7 @@ button:focus-visible, #q:focus-visible { outline: 2px solid var(--accent); outli
 .count { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 6px; border-radius: 10px;
   font-size: 12px; line-height: 18px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums;
   color: var(--muted); background: var(--line); }
-.count.tips, .seg [aria-selected="true"] .count.tips { color: var(--tipfg); background: var(--tipbg); }
 .seg [aria-selected="true"] .count { color: var(--accent); background: var(--accentbg); }
-.seg .count.tips { color: var(--muted); background: var(--line); }
 .seg button[aria-selected="true"] { background: var(--card); color: var(--fg); box-shadow: 0 1px 2px #0002; }
 .project { --h: 220; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
   box-shadow: 0 1px 2px #0000000a, 0 6px 16px -8px #00000014; overflow: hidden; min-width: 0;
@@ -126,7 +124,6 @@ h2 .prepo svg { width: 15px; height: 15px; fill: none; stroke: currentColor; str
 .shut svg { transform: rotate(-90deg); }
 .flip svg { transform: rotate(180deg); }
 .ib svg { transition: transform .15s; }
-.ptabs { margin: 0 14px 8px; align-self: flex-start; }
 .items { border-top: 1px solid var(--line); }
 .none { color: var(--muted); font-size: 14px; padding: 10px 14px; border-top: 1px solid var(--line); }
 /* Archived (N): a quiet disclosure line. */
@@ -139,7 +136,6 @@ h2 .prepo svg { width: 15px; height: 15px; fill: none; stroke: currentColor; str
 .item:first-child { border-top: 0; }
 .item:hover { background: hsl(var(--h) 60% 50% / .06); }
 .item.open { background: hsl(var(--h) 60% 50% / .10); box-shadow: inset 3px 0 hsl(var(--h) 65% 55%); }
-.item.dim { opacity: .6; }
 /* Task trees: a task and its forks form one block (no separators inside).
    Each fork hangs off its parent's dot by a rounded elbow; a vertical run goes
    on past forks that have a next sibling. --px is the parent dot's centre. */
@@ -167,23 +163,7 @@ h2 .prepo svg { width: 15px; height: 15px; fill: none; stroke: currentColor; str
 .arrow { display: inline-flex; color: var(--muted); padding: 0 4px; }
 .arrow svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .item:hover .arrow { color: hsl(var(--h) 60% 45%); }
-/* Global tips: a heading over a grid of small cards. */
-.globalsec h2 { padding: 6px 2px 10px; }
-.gtoggle { cursor: pointer; user-select: none; border-radius: 10px; }
-.sechead.gtoggle { width: fit-content; padding-right: 8px; }
-.gtoggle.shut .avatar svg { transform: none; }  /* .shut turns only the chevron */
-.pname .count { vertical-align: 2px; }
-.gtoggle:hover .pname { color: var(--tipfg); }
-.gtoggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.gtoggle .chev { display: inline-flex; margin-left: 4px; color: var(--muted); align-self: center; }
-.gtoggle .chev svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2;
-  stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
-.tipgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
-.item.tcard { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-  border-left: 3px solid var(--tipfg); box-shadow: 0 1px 2px #0000000a; }
-.item.tcard:hover { border-color: var(--tipfg); }
-.item.tcard.open { box-shadow: 0 0 0 2px var(--tipfg); }
-/* Side panel with one task or tip. */
+/* Side panel with one task. */
 body.noscroll { overflow: hidden; }
 #scrim { position: fixed; inset: 0; background: #0f172a59; z-index: 10; animation: fade .15s; }
 #panel { --h: 220; position: fixed; top: 0; right: 0; bottom: 0; width: min(780px, 100%); z-index: 11;
@@ -210,7 +190,6 @@ body.noscroll { overflow: hidden; }
 .nicon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .nicon.open { color: hsl(var(--h) 55% 45%); }
 .nicon.done { color: var(--ok); }
-.tipmeta { color: var(--muted); font-size: 13px; margin: 2px 0; }
 /* Card head: title and a "@task · chips" line; age, copy and chevron on the right. */
 .head { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
 .hmain { flex: 1; min-width: 0; }
@@ -365,8 +344,6 @@ details.latest summary { cursor: pointer; color: var(--muted); font-size: 14px; 
 label.field { display: block; margin-bottom: 8px; }
 label.field > span { display: block; color: var(--muted); font-size: 13px; margin-bottom: 2px; }
 label.field .ename { margin-bottom: 0; }
-textarea.editor.tip { min-height: 30vh; }
-.newkind { margin: 4px 0 6px; }
 .md li.check input { cursor: pointer; margin: 0 4px 0 0; vertical-align: -1px; }
 .md a.ref { text-decoration: none; border-bottom: 1px dashed currentColor; }
 .md a.ref.done { color: var(--muted); }

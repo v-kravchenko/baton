@@ -20,7 +20,6 @@ import (
 
 	"github.com/v-kravchenko/baton/internal/fsutil"
 	"github.com/v-kravchenko/baton/internal/store"
-	"github.com/v-kravchenko/baton/internal/tips"
 )
 
 // MaxChars is the body size budget: New and Edit warn above it.
@@ -169,8 +168,7 @@ type NewInput struct {
 
 // New writes a doc of an existing task and returns it with size warnings. A
 // [[name]] in a handoff resolves to a task first, so the id must not be a task
-// or tip name of the project: an explicit ID that is
-// taken fails, a slug gets -2, -3...
+// name of the project: an explicit ID that is taken fails, a slug gets -2, -3...
 func (s *Store) New(in NewInput) (*Doc, []string, error) {
 	fm, body, err := store.Split([]byte(in.Body))
 	if err != nil {
@@ -228,7 +226,7 @@ func (s *Store) New(in NewInput) (*Doc, []string, error) {
 			return nil, nil, fmt.Errorf("%s already has a %s %q", in.Project, what, id)
 		}
 	} else {
-		base := tips.Words(title)
+		base := store.Words(title)
 		if base == "" {
 			base = "doc"
 		}
@@ -255,7 +253,7 @@ func (s *Store) taskExists(p, t string) bool {
 	return false
 }
 
-// taken names what already uses id ("doc" of the task, "task", "tip") or "".
+// taken names what already uses id ("doc" of the task, "task") or "".
 func (s *Store) taken(p, t, id string) string {
 	if _, err := os.Stat(filepath.Join(s.dir(p, t), id+".md")); err == nil {
 		return "doc"
@@ -264,9 +262,6 @@ func (s *Store) taken(p, t, id string) string {
 		if _, err := os.Stat(filepath.Join(s.Root, p, dir, id+".md")); err == nil {
 			return "task"
 		}
-	}
-	if _, err := os.Stat(filepath.Join(s.Root, p, "tips", id+".md")); err == nil {
-		return "tip"
 	}
 	return ""
 }

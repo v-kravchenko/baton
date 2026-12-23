@@ -1,7 +1,7 @@
 {
   "name": "baton",
   "short_name": "baton",
-  "description": "Agent session handoffs and tips",
+  "description": "Agent session handoffs",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

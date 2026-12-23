@@ -169,7 +169,7 @@ func (app *App) serveDashboard(host string, port int, url string, a *args) error
 	}
 	defer service.RemovePID(app.Dirs.State)
 
-	srv := dashboard.New(app.Cfg, app.Dirs, app.store(), app.tipStore(), buildVersion())
+	srv := dashboard.New(app.Cfg, app.Dirs, app.store(), buildVersion())
 	dirs := app.Dirs
 	srv.LoadConfig = func() (config.Config, error) { return config.Load(dirs) }
 	hs := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: time.Minute, IdleTimeout: 2 * time.Minute}

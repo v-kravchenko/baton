@@ -34,7 +34,7 @@ func TestLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Root != filepath.Join("/home/u", "h") || c.Keep != 3 || !c.Auth || c.AuthIdle != 36*time.Hour || c.Tips {
+	if c.Root != filepath.Join("/home/u", "h") || c.Keep != 3 || !c.Auth || c.AuthIdle != 36*time.Hour {
 		t.Errorf("config = %+v", c)
 	}
 	if len(c.Agents) != 2 || c.Agents[0].Name != "a" || c.Agents[1].Name != "b" || c.DefaultAgent != "b" || c.BuiltinAgents {
@@ -57,7 +57,7 @@ func TestLoadDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Root != "/r" || c.Keep != 10 || c.Port != 8765 || c.DefaultAgent != "claude" || len(c.Agents) != 3 || !c.BuiltinAgents || !c.Tips {
+	if c.Root != "/r" || c.Keep != 10 || c.Port != 8765 || c.DefaultAgent != "claude" || len(c.Agents) != 3 || !c.BuiltinAgents {
 		t.Errorf("defaults = %+v", c)
 	}
 }

@@ -9,7 +9,7 @@ README.md is the specification.
   e2e scripts in `testdata/script/*.txtar` (testscript).
 - `internal/config`: config + paths parsers, `BATON_*` overrides.
 - `internal/store`: project key, frontmatter parser, tasks/history/archive.
-- `internal/gitinfo`, `internal/tips`, `internal/agent`, `internal/dashboard`
+- `internal/gitinfo`, `internal/agent`, `internal/dashboard`
   (API, auth, `web/` embedded), `internal/service`, `internal/update`,
   `internal/fsutil` (atomic write, locks).
 - `integrations/`: embedded skills/commands; register new ones in
@@ -21,7 +21,7 @@ README.md is the specification.
   module versions may try to; pin versions that support 1.22.
 - Single runtime dependency: `golang.org/x/crypto/scrypt`. No YAML library.
 - OS-specific code goes into `*_windows.go` / `*_unix.go`.
-- Report commands (`show`, `tasks`, `stale`, `tips search`) exit 0 on
+- Report commands (`show`, `tasks`, `stale`) exit 0 on
   "nothing found" states.
 - Dashboard JS is vanilla, no build step, never uses innerHTML for content.
 

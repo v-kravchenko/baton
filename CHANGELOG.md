@@ -2,6 +2,12 @@
 
 ## 0.2.8
 
+- Tips are removed: the `baton tips` commands, the `/tips` skill, the tips
+  parts of the other skills and the instruction block, the list in
+  `baton show`, the dashboard cards, forms and API, `--no-tips` / `-NoTips`.
+  `baton integrate NAME` (also run by `baton update`) removes an installed
+  `/tips`. A `tips` line in the config is ignored. Tip files already in the
+  root (`<project>/tips/`, `global/`) are left alone; delete them by hand.
 - `/handoff` rewritten around one test: would the next session make a mistake
   or lose real time without this line? Old lines pass it again on every save;
   words after `@task` say what the next session is for; no secrets.

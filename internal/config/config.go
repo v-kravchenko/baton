@@ -91,11 +91,8 @@ type Config struct {
 	Auth           bool
 	AuthIdle       time.Duration
 	AuthMax        time.Duration
-	// Tips off drops the tips skill and instructions from integrations and
-	// the tips list from baton show.
-	Tips         bool
-	DefaultAgent string
-	Agents       []Agent // in config order
+	DefaultAgent   string
+	Agents         []Agent // in config order
 	// BuiltinAgents: no agent.<name> line, Agents holds DefaultAgents.
 	BuiltinAgents bool
 	Warnings      []string
@@ -118,7 +115,6 @@ func Defaults(home string) Config {
 		Port:           8765,
 		AuthIdle:       7 * 24 * time.Hour,
 		AuthMax:        30 * 24 * time.Hour,
-		Tips:           true,
 	}
 }
 
@@ -297,12 +293,7 @@ func (c *Config) apply(e Entry, home string) error {
 			return err
 		}
 		c.Auth = on
-	case "tips":
-		on, err := parseOnOff(e.Key, v, true)
-		if err != nil {
-			return err
-		}
-		c.Tips = on
+	case "tips": // ignored: tips were removed after 0.2.7
 	case "dashboard.auth.idle", "dashboard.auth.max":
 		dur, err := ParseDuration(v)
 		if err != nil {
@@ -426,10 +417,6 @@ const DefaultFile = `# baton config: flat "key = value"; # starts a comment.
 
 # root = ~/.local/share/baton
 # keep = 10
-
-# Tips: off drops the /tips skill and the tips instructions from integrations
-# ("baton integrate NAME" applies it) and the tips list from "baton show".
-# tips = on
 
 # Obsidian: keep the handoffs in a vault folder instead of root (set only
 # one of root and obsidian.vault); root becomes <vault>/<obsidian.folder>.

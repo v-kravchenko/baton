@@ -11,7 +11,7 @@ import (
 func TestEmbeddedFilesExistAndAreMarked(t *testing.T) {
 	for _, in := range Registry {
 		for _, f := range in.Files {
-			data, err := Read(f.Src, true)
+			data, err := files.ReadFile(f.Src)
 			if err != nil {
 				t.Fatalf("%s: %v", f.Src, err)
 			}
@@ -20,22 +20,6 @@ func TestEmbeddedFilesExistAndAreMarked(t *testing.T) {
 			}
 			if strings.Contains(string(data), "CLAUDE_SKILL_DIR") {
 				t.Errorf("%s references skill-dir scripts", f.Src)
-			}
-		}
-		for _, f := range append([]File{in.Block}, in.Files...) {
-			on, err := Read(f.Src, true)
-			if err != nil {
-				t.Fatalf("%s: %v", f.Src, err)
-			}
-			if strings.Contains(string(on), tipsBegin) || strings.Contains(string(on), tipsEnd) {
-				t.Errorf("%s has unbalanced tips markers", f.Src)
-			}
-			if f.Tips {
-				continue
-			}
-			off, _ := Read(f.Src, false)
-			if strings.Contains(strings.ToLower(string(off)), "tip") {
-				t.Errorf("%s mentions tips with tips off", f.Src)
 			}
 		}
 	}
@@ -58,32 +42,22 @@ func TestEmbeddedFilesExistAndAreMarked(t *testing.T) {
 	})
 }
 
-func TestCutTips(t *testing.T) {
-	text := "a\n<!-- tips -->\nb\n<!-- /tips -->\nc<!-- tips --> d<!-- /tips -->.\n"
-	if got := cutTips(text, true); got != "a\nb\nc d.\n" {
-		t.Errorf("on: %q", got)
-	}
-	if got := cutTips(text, false); got != "a\nc.\n" {
-		t.Errorf("off: %q", got)
-	}
-}
-
 func TestInstallUninstall(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	t.Setenv("XDG_CONFIG_HOME", "")
 	in, _ := Get("claude")
 	base := filepath.Join(home, ".claude")
-	os.MkdirAll(filepath.Join(base, "skills", "tips"), 0o755)
+	os.MkdirAll(filepath.Join(base, "skills", "pickup"), 0o755)
 	os.WriteFile(filepath.Join(base, "CLAUDE.md"), []byte("# Mine\r\nkeep me\r\n"), 0o644)
-	foreign := filepath.Join(base, "skills", "tips", "SKILL.md")
+	foreign := filepath.Join(base, "skills", "pickup", "SKILL.md")
 	os.WriteFile(foreign, []byte("someone else's skill"), 0o644)
 
-	written, _, err := in.Install(home, false, true)
+	written, _, err := in.Install(home, false)
 	if err == nil || !strings.Contains(err.Error(), "--force") {
 		t.Errorf("foreign file overwritten: %v", err)
 	}
-	if len(written) != 3 {
+	if len(written) != 2 {
 		t.Errorf("written = %v", written)
 	}
 	if data, _ := os.ReadFile(foreign); string(data) != "someone else's skill" {
@@ -93,13 +67,13 @@ func TestInstallUninstall(t *testing.T) {
 		t.Error("not installed")
 	}
 	// Reinstall replaces the block instead of appending a second one.
-	in.Install(home, true, true)
+	in.Install(home, true)
 	md, _ := os.ReadFile(filepath.Join(base, "CLAUDE.md"))
 	if strings.Count(string(md), blockBegin) != 1 || !strings.HasPrefix(string(md), "# Mine\nkeep me\n\n") {
 		t.Errorf("CLAUDE.md = %q", md)
 	}
 	removed, err := in.Uninstall(home)
-	if err != nil || len(removed) != 4 {
+	if err != nil || len(removed) != 3 {
 		t.Errorf("removed = %v %v", removed, err)
 	}
 	md, _ = os.ReadFile(filepath.Join(base, "CLAUDE.md"))
@@ -118,7 +92,7 @@ func TestOpencodeXDG(t *testing.T) {
 	x := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", x)
 	in, _ := Get("opencode")
-	if _, _, err := in.Install("/nonexistent-home", false, true); err != nil {
+	if _, _, err := in.Install("/nonexistent-home", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(x, "opencode", "commands", "pickup.md")); err != nil {
@@ -133,7 +107,7 @@ func TestPiAgentDir(t *testing.T) {
 	x := t.TempDir()
 	t.Setenv("PI_CODING_AGENT_DIR", x)
 	in, _ := Get("pi")
-	written, _, err := in.Install("/nonexistent-home", false, false)
+	written, _, err := in.Install("/nonexistent-home", false)
 	if err != nil || len(written) != 3 {
 		t.Fatalf("written = %v, %v", written, err)
 	}
@@ -141,7 +115,7 @@ func TestPiAgentDir(t *testing.T) {
 		t.Error(err)
 	}
 	md, _ := os.ReadFile(filepath.Join(x, "AGENTS.md"))
-	if strings.Contains(string(md), "tips") {
+	if !strings.Contains(string(md), "/handoff") {
 		t.Errorf("AGENTS.md = %q", md)
 	}
 	removed, err := in.Uninstall("/nonexistent-home")
@@ -150,36 +124,36 @@ func TestPiAgentDir(t *testing.T) {
 	}
 }
 
-func TestInstallNoTips(t *testing.T) {
+// The /tips skill of baton up to 0.2.7 goes away on install and uninstall.
+func TestObsoleteRemoved(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	in, _ := Get("claude")
-	base := filepath.Join(home, ".claude")
-	skill := filepath.Join(base, "skills", "tips", "SKILL.md")
-	if _, _, err := in.Install(home, false, true); err != nil {
-		t.Fatal(err)
+	skill := filepath.Join(home, ".claude", "skills", "tips", "SKILL.md")
+	put := func(text string) {
+		os.MkdirAll(filepath.Dir(skill), 0o755)
+		if err := os.WriteFile(skill, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
-	written, removed, err := in.Install(home, false, false)
-	if err != nil || len(written) != 3 || len(removed) != 1 || removed[0] != skill {
-		t.Errorf("written = %v, removed = %v, %v", written, removed, err)
+	put("<!-- " + Marker + " -->\n")
+	_, removed, err := in.Install(home, false)
+	if err != nil || len(removed) != 1 || removed[0] != skill {
+		t.Errorf("removed = %v, %v", removed, err)
 	}
 	if _, err := os.Stat(filepath.Dir(skill)); err == nil {
 		t.Error("tips skill left behind")
 	}
-	md, _ := os.ReadFile(filepath.Join(base, "CLAUDE.md"))
-	if strings.Contains(string(md), "tips") || strings.Count(string(md), blockBegin) != 1 {
-		t.Errorf("CLAUDE.md = %q", md)
+	put("<!-- " + Marker + " -->\n")
+	in.Uninstall(home)
+	if _, err := os.Stat(skill); err == nil {
+		t.Error("tips skill left after uninstall")
 	}
-	// A foreign tips skill is not removed.
-	os.MkdirAll(filepath.Dir(skill), 0o755)
-	os.WriteFile(skill, []byte("mine"), 0o644)
-	in.Install(home, false, false)
+	// A foreign skill of that name is kept.
+	put("mine")
+	in.Install(home, true)
+	in.Uninstall(home)
 	if data, _ := os.ReadFile(skill); string(data) != "mine" {
 		t.Error("foreign tips skill removed")
-	}
-	os.Remove(skill)
-	in.Install(home, false, true)
-	if _, err := os.Stat(skill); err != nil {
-		t.Error("tips skill not restored")
 	}
 }

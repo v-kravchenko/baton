@@ -13,14 +13,11 @@ only the first argument when it starts with `@` (otherwise `baton show`).
 
 | Command | For |
 |---|---|
-| `baton show @task` | the handoff, staleness, forks, docs<!-- tips -->, tips<!-- /tips --> |
+| `baton show @task` | the handoff, staleness, forks, docs |
 | `baton docs show @task ID` | a doc of the task |
 | `baton history @task [N]` | earlier handoffs (1 = newest) |
 | `baton tasks` | active and archived tasks |
 | `baton restore @task` | reopen an archived task |
-<!-- tips -->
-| `baton tips show\|verified\|refuted ID` | a tip and its status |
-<!-- /tips -->
 
 ## By state
 
@@ -41,10 +38,6 @@ only the first argument when it starts with `@` (otherwise `baton show`).
    the step that needs it. Do not read the rest of the list; its titles are
    there in case a step turns out to need one. Docs not marked `(agent)` are
    the user's: follow them and change them only with the user's consent.
-<!-- tips -->
-   Read the relevant listed tips with `baton tips show ID`; tips are
-   unverified, so run their Verify step before relying on one.
-<!-- /tips -->
 3. Run the cheap checks from the Verify section. If you need something the
    handoff dropped (why a decision was made), check `baton history @task`.
 4. Tell the user in a few lines: the goal, where things stand, what changed

@@ -62,13 +62,13 @@ func TestNewGetList(t *testing.T) {
 		t.Error("bad id accepted")
 	}
 
-	// The same id is fine in another task; slug ids skip tasks, tips and
-	// docs of the task; explicit ids fail.
+	// The same id is fine in another task; slug ids skip tasks and docs
+	// of the task; explicit ids fail.
 	if _, _, err := s.New(NewInput{Project: "p", Task: "b", ID: d.ID, Title: "t", Body: "x"}); err != nil {
 		t.Errorf("same id in another task: %v", err)
 	}
 	touch(t, filepath.Join(s.Root, "p", "tasks", "plan.md"))
-	touch(t, filepath.Join(s.Root, "p", "tips", "plan-2.md"))
+	touch(t, filepath.Join(s.Root, "p", "archive", "plan-2.md"))
 	d2, _, err := s.New(NewInput{Project: "p", Task: "a", Title: "Plan", Body: "x"})
 	if err != nil || d2.ID != "plan-3" {
 		t.Errorf("id = %v %v", d2, err)

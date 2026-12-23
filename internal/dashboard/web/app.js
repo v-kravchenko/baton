@@ -3,14 +3,12 @@
   const $ = (s) => document.querySelector(s);
   const enc = encodeURIComponent;
   // open: key of the item in the panel; proj: the sidebar pick.
-  const state = { q: "", archOpen: [], tab: {}, open: null, globalOpen: false, proj: "all", hideEmpty: true, doneOpen: [] };
+  const state = { q: "", archOpen: [], open: null, proj: "all", hideEmpty: true, doneOpen: [] };
   let session = null;
-  // data: { root, home, tips (off: tips = off in the config), projects: [{ key, dir, updated, conflicts, tasks, tips, docs }], global: [tips] }  (docs: all docs of the project, each with its task)
+  // data: { root, home, projects: [{ key, dir, updated, conflicts, tasks, docs }] }  (docs: all docs of the project, each with its task)
   let data = null;
   let hits = new Map(); // full-text search: task key -> snippet
-  let tipHits = new Set(); // full-text search: tip key
   let docHits = new Set(); // full-text search: doc key
-  const GLOBAL = "global";
 
   function el(tag, cls, text) {
     const e = document.createElement(tag);
@@ -45,14 +43,6 @@
   }
 
   function age(iso) {
-    // A bare date (tip source) has no time: count whole local days.
-    const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
-    if (day) {
-      const dt = new Date(+day[1], day[2] - 1, +day[3]);
-      dt.setFullYear(+day[1]);
-      const d = Math.round((new Date().setHours(0, 0, 0, 0) - dt) / 86400000);
-      return d <= 0 ? "today" : d === 1 ? "yesterday" : d < 14 ? d + "d ago" : dt.toLocaleDateString();
-    }
     const t = Date.parse(iso);
     if (isNaN(t) || t <= 0) return "";
     const s = Math.max(0, (Date.now() - t) / 1000);
@@ -79,8 +69,6 @@
     plus: ["M5 12h14", "M12 5v14"],
     fork: ["M9 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", "M3 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", "M15 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
       "M18 9v2c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V9", "M12 12v3"],
-    lightbulb: ["M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5", "M9 18h6", "M10 22h4"],
-    ban: ["M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0", "m4.9 4.9 14.2 14.2"],
     type: ["M12 4v16", "M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2", "M9 20h6"],
     undo: ["M9 14 4 9l5-5", "M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"],
     down: ["m6 9 6 6 6-6"],
@@ -100,7 +88,6 @@
     // Obsidian logo: Simple Icons 16.33.0 (CC0, simpleicons.org), drawn filled.
     obsidian: ["M19.355 18.538a68.967 68.959 0 0 0 1.858-2.954.81.81 0 0 0-.062-.9c-.516-.685-1.504-2.075-2.042-3.362-.553-1.321-.636-3.375-.64-4.377a1.707 1.707 0 0 0-.358-1.05l-3.198-4.064a3.744 3.744 0 0 1-.076.543c-.106.503-.307 1.004-.536 1.5-.134.29-.29.6-.446.914l-.31.626c-.516 1.068-.997 2.227-1.132 3.59-.124 1.26.046 2.73.815 4.481.128.011.257.025.386.044a6.363 6.363 0 0 1 3.326 1.505c.916.79 1.744 1.922 2.415 3.5zM8.199 22.569c.073.012.146.02.22.02.78.024 2.095.092 3.16.29.87.16 2.593.64 4.01 1.055 1.083.316 2.198-.548 2.355-1.664.114-.814.33-1.735.725-2.58l-.01.005c-.67-1.87-1.522-3.078-2.416-3.849a5.295 5.295 0 0 0-2.778-1.257c-1.54-.216-2.952.19-3.84.45.532 2.218.368 4.829-1.425 7.531zM5.533 9.938c-.023.1-.056.197-.098.29L2.82 16.059a1.602 1.602 0 0 0 .313 1.772l4.116 4.24c2.103-3.101 1.796-6.02.836-8.3-.728-1.73-1.832-3.081-2.55-3.831zM9.32 14.01c.615-.183 1.606-.465 2.745-.534-.683-1.725-.848-3.233-.716-4.577.154-1.552.7-2.847 1.235-3.95.113-.235.223-.454.328-.664.149-.297.288-.577.419-.86.217-.47.379-.885.46-1.27.08-.38.08-.72-.014-1.043-.095-.325-.297-.675-.68-1.06a1.6 1.6 0 0 0-1.475.36l-4.95 4.452a1.602 1.602 0 0 0-.513.952l-.427 2.83c.672.59 2.328 2.316 3.335 4.711.09.21.175.43.253.653z"],
     folder: ["M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"],
-    globe: ["M2.0 12a10 10 0 1 0 20.0 0a10 10 0 1 0 -20.0 0", "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20", "M2 12h20"],
     sun: ["M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8", "M12 2v2", "M12 20v2", "m4.93 4.93 1.41 1.41", "m17.66 17.66 1.41 1.41",
       "M2 12h2", "M20 12h2", "m6.34 17.66-1.41 1.41", "m19.07 4.93-1.41 1.41"],
     moon: ["M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"],
@@ -182,7 +169,6 @@
   }
   const taskPath = (t) => `/api/projects/${enc(t.project)}/tasks/${enc(t.task)}`;
   const keyOf = (t) => t.project + "|" + t.task;
-  const tipKey = (tip) => tip.scope + "|" + tip.id;
   const docKey = (doc) => "d:" + doc.project + "|" + doc.task + "|" + doc.id;
   const command = (t) => "/pickup @" + t.task;
 
@@ -230,7 +216,7 @@
     return [btn, code];
   }
 
-  // ---- task and tip rows --------------------------------------------------
+  // ---- task rows -----------------------------------------------------------
 
   // Git context as breadcrumb segments: branch > commit (null without git info).
   function gitCrumbs(t) {
@@ -340,9 +326,8 @@
     const p = projectOf(key);
     return whoNode(initials(key), key, p && p.dir ? tilde(p.dir) : "", p && p.dir);
   };
-  const globalWho = () => whoNode(icon("globe"), "Global tips", "every project", "");
 
-  // The open panel is part of the URL ("#<pick>/t/<project>/<task>", /p/ tip)
+  // The open panel is part of the URL ("#<pick>/t/<project>/<task>")
   // and each opening from the closed state is a history entry, so
   // Back closes the panel instead of leaving the dashboard. history.state.d
   // counts the entries pushed since the page without a panel.
@@ -351,43 +336,35 @@
   const hpush = (st, t, u) => { history.pushState(st, t, u); cur = { s: history.state, u: location.href }; };
   const hrep = (st, t, u) => { history.replaceState(st, t, u); cur = { s: history.state, u: location.href }; };
   const histDepth = () => (history.state && history.state.d) || 0;
-  const pickHash = (v) => (v === "all" ? "" : v === GLOBAL ? "global-tips" : enc(v));
+  const pickHash = (v) => (v === "all" ? "" : enc(v));
   function panelFromHash() {
     const m = location.hash.slice(1).split("/");
-    if (m.length !== 4 || !/^[tp]$/.test(m[1])) return null;
-    try { return { k: m[1], scope: decodeURIComponent(m[2]), id: decodeURIComponent(m[3]) }; } catch (e) { return null; }
+    if (m.length !== 4 || m[1] !== "t") return null;
+    try { return { scope: decodeURIComponent(m[2]), id: decodeURIComponent(m[3]) }; } catch (e) { return null; }
   }
-  const sameRef = (a, b) => !!a && !!b && a.k === b.k && a.scope === b.scope && a.id === b.id;
+  const sameRef = (a, b) => !!a && !!b && a.scope === b.scope && a.id === b.id;
   let navigating = false; // a popstate is being applied: no new history entry
   function pushPanel(ref) {
     if (navigating) return;
     const was = $("#panel").hidden;
     if (!was && (!ref || sameRef(ref, panelFromHash()))) return;
     const base = pickHash(state.proj);
-    const h = "#" + base + (ref ? "/" + ref.k + "/" + enc(ref.scope) + "/" + enc(ref.id) : "");
+    const h = "#" + base + (ref ? "/t/" + enc(ref.scope) + "/" + enc(ref.id) : "");
     hpush({ d: was ? 1 : histDepth() + 1 }, "", h);
   }
-  const taskRef = (t) => ({ k: "t", scope: t.project, id: t.task });
-  const tipRef = (t) => ({ k: "p", scope: t.scope, id: t.id });
+  const taskRef = (t) => ({ scope: t.project, id: t.task });
   // Opens (or closes) the panel the URL names; a page opened on a panel link
   // first gets the entry below it, so closing has somewhere to go.
   function syncPanel(ref) {
     navigating = true;
     try {
       if (!ref) { hidePanel(); return; }
-      let obj = null;
-      if (ref.k === "t") {
-        const pr = projectOf(ref.scope);
-        obj = pr && pr.tasks.find((t) => t.task === ref.id);
-        if (obj) openTask(obj);
-      } else {
-        obj = allTips().find((x) => x.scope === ref.scope && x.id === ref.id);
-        if (obj) openTip(obj);
-      }
-      if (!obj) { hidePanel(); hrep({ d: 0 }, "", "#" + pickHash(state.proj)); }
+      const pr = projectOf(ref.scope);
+      const obj = pr && pr.tasks.find((t) => t.task === ref.id);
+      if (obj) openTask(obj);
+      else { hidePanel(); hrep({ d: 0 }, "", "#" + pickHash(state.proj)); }
     } finally { navigating = false; }
   }
-  const allTips = () => data.global.concat(...data.projects.map((p) => p.tips));
 
   function openPanel(key, h, where, build, ref) {
     if (!leaveEditor()) return;
@@ -463,8 +440,8 @@
   }
 
   // Links in a text of project (and task): @name to a task there, [[name]] to
-  // a task, else a doc of task ([[other/name]]: of another task), else a tip
-  // (the project's, then global). Unknown names stay text.
+  // a task, else a doc of task ([[other/name]]: of another task). Unknown names
+  // stay text.
   function refs(project, task) {
     return (name, label) => {
       const p = projectOf(project);
@@ -472,12 +449,11 @@
       const wiki = !x && label !== "@" + name;
       const at = name.split("/");
       const doc = wiki && p && p.docs.find((d) => (at.length === 2 ? d.task === at[0] && d.id === at[1] : d.task === task && d.id === name));
-      const tip = wiki && !doc && (p ? p.tips : []).concat(data.global).find((t) => t.id === name);
-      if (!x && !doc && !tip) return null;
+      if (!x && !doc) return null;
       const a = el("a", "ref" + (x && x.archived ? " done" : ""), label);
       a.href = "#";
-      a.title = x ? "@" + x.task + ": " + x.title + " (" + statusText(x) + ")" : doc ? "doc: " + doc.title : "tip: " + tip.title;
-      a.addEventListener("click", (e) => { e.preventDefault(); x ? openTask(x) : doc ? openTask(p.tasks.find((t) => t.task === doc.task) || x, doc.id) : openTip(tip); });
+      a.title = x ? "@" + x.task + ": " + x.title + " (" + statusText(x) + ")" : "doc: " + doc.title;
+      a.addEventListener("click", (e) => { e.preventDefault(); x ? openTask(x) : openTask(p.tasks.find((t) => t.task === doc.task), doc.id); });
       return a;
     };
   }
@@ -922,7 +898,7 @@
     });
   }
 
-  // A new task (or tip) in project, or a fork of parent starting from its text.
+  // A new task in project, or a fork of parent starting from its text.
   function newTask(project, parent, text) {
     openPanel("new:" + project, hue(project), projectWho(project), (body) => {
       body.appendChild(el("h3", "ptitle2", parent ? "Fork of @" + parent.task : "New"));
@@ -943,24 +919,6 @@
         },
       })).catch(failed(box));
       const startTask = () => (parent ? startEditor() : template().then(() => quickForm(box, project, startEditor)).catch(failed(box)));
-      const startTip = () => template().then(() => tipForm(box, { scope: project })).catch(failed(box));
-      if (!parent && data.tips) {
-        const tabs = el("div", "seg tabs newkind");
-        tabs.setAttribute("role", "tablist");
-        [["Task", startTask], ["Tip", startTip]].forEach(([label, start], i) => {
-          const b = el("button", "", label);
-          b.setAttribute("role", "tab");
-          b.setAttribute("aria-selected", String(!i));
-          b.addEventListener("click", () => {
-            if (b.getAttribute("aria-selected") === "true" || !leaveEditor()) return;
-            tabs.querySelectorAll("button").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
-            box.textContent = "Loading…";
-            start();
-          });
-          tabs.appendChild(b);
-        });
-        body.appendChild(tabs);
-      }
       box.textContent = "Loading…";
       body.appendChild(box);
       startTask();
@@ -1037,193 +995,6 @@
     });
     cancel.addEventListener("click", () => { if (leaveEditor()) closePanel(); });
     title.focus();
-  }
-
-  function openTip(tip) {
-    const g = tip.scope === GLOBAL;
-    openPanel("p:" + tipKey(tip), g ? 200 : hue(tip.scope), g ? globalWho : projectWho(tip.scope), (body) => tipPanel(tip, body), tipRef(tip));
-  }
-  async function tipSaved(r) {
-    dirty = null;
-    if (r.warnings && r.warnings.length) notice = { key: "p:" + tipKey(r.tip || r), warnings: r.warnings };
-    await load();
-    openTip(r.tip || r);
-  }
-
-  // Title, when, keywords and the Tip:/Why:/Verify: text. Editing shows the
-  // diff first (tips have no history); a new tip picks its scope.
-  // o: { tip, version } to edit, or { scope } (a project) for a new one.
-  function tipForm(box, o) {
-    box.textContent = "";
-    const t = o.tip;
-    let scope = null;
-    if (!t) {
-      const l = el("label", "field");
-      l.appendChild(el("span", "", "Scope"));
-      scope = el("select", "ename");
-      [[o.scope, "project " + o.scope], [GLOBAL, "global: every project"]].forEach(([v, text]) => {
-        const op = el("option", "", text);
-        op.value = v;
-        scope.appendChild(op);
-      });
-      l.appendChild(scope);
-      box.appendChild(l);
-    }
-    const title = field(box, "Title", t ? t.title : "");
-    const whenIn = field(box, "When", t ? t.when : "");
-    whenIn.placeholder = "the situation where it applies";
-    const kw = field(box, "Keywords", t ? (t.keywords || []).join(", ") : "", "mono");
-    kw.placeholder = "comma-separated";
-    const ta = el("textarea", "editor tip mono");
-    ta.value = t ? t.body : "Tip: \nWhy: \nVerify: \n";
-    ta.spellcheck = false;
-    ta.setAttribute("aria-label", "Tip text");
-    const msg = el("div");
-    box.appendChild(msg);
-    box.appendChild(ta);
-    const row = bgroup();
-    const save = el("button", "primary", t ? "Review" : "Save");
-    save.title = t ? "show the changes before saving (Ctrl+S)" : "save (Ctrl+S)";
-    const cancel = el("button", "", "Cancel");
-    row.appendChild(save);
-    row.appendChild(cancel);
-    box.appendChild(actions(row));
-    const inputs = [title, whenIn, kw, ta];
-    const start = inputs.map((i) => i.value).join("\0");
-    dirty = () => inputs.map((i) => i.value).join("\0") !== start;
-    let confirmed = false; // Review showed this text; the next click saves
-    inputs.forEach((i) => i.addEventListener("input", () => {
-      if (confirmed) { confirmed = false; save.textContent = "Review"; msg.textContent = ""; }
-    }));
-    const payload = () => ({ title: title.value, when: whenIn.value, body: ta.value,
-      keywords: kw.value.split(",").map((k) => k.trim()).filter(Boolean) });
-    const fail = (text) => { msg.textContent = ""; msg.appendChild(el("div", "note", text)); };
-    async function doSave() {
-      if (save.disabled) return;
-      save.disabled = true;
-      try {
-        if (!t) {
-          await tipSaved(await api("/api/tips", { method: "POST", body: Object.assign({ scope: scope.value }, payload()) }));
-        } else if (!confirmed) {
-          const r = await api(tipPath(t), { method: "PUT", body: Object.assign({ version: o.version, preview: true }, payload()) });
-          msg.textContent = "";
-          r.warnings.forEach((w) => msg.appendChild(el("div", "note", w)));
-          msg.appendChild(diffView(r.lines));
-          confirmed = true;
-          save.textContent = "Save";
-          save.title = "save these changes (Ctrl+S)";
-        } else {
-          await tipSaved(await api(tipPath(t), { method: "PUT", body: Object.assign({ version: o.version }, payload()) }));
-        }
-      } catch (e) {
-        fail(e.status === 409 ? "The tip changed since you opened it; copy your text, cancel and reopen it." : "Not saved: " + e.message);
-      } finally { save.disabled = false; }
-    }
-    save.addEventListener("click", doSave);
-    onSaveKey(inputs, doSave);
-    cancel.addEventListener("click", () => { if (leaveEditor()) (t ? openTip(t) : closePanel()); });
-    title.focus();
-  }
-
-  // Tips: read and delete here; `baton tips` does the rest.
-  function tipChips(tip) {
-    const cs = el("span", "chips");
-    if (tip.status !== "active") cs.appendChild(chip(tip.status, tip.status === "verified" ? "used" : "warn"));
-    if (tip.scope !== GLOBAL && state.proj === GLOBAL) cs.appendChild(chip(tip.scope));
-    (tip.env || []).forEach((e) => cs.appendChild(chip("env: " + e)));
-    if (tip.origin === "web") cs.appendChild(chip("from web", "", "learned from web pages, issues or foreign code"));
-    return cs;
-  }
-  const tipDate = (tip) => tip.updated || (tip.source && tip.source[2]) || "";
-  const tipPath = (tip) => `/api/tips/${enc(tip.scope)}/${enc(tip.id)}`;
-  function tipCard(tip, where, h) {
-    const c = el("div", "item" + (tip.status === "active" || tip.status === "verified" ? "" : " dim"));
-    c.dataset.key = "p:" + tipKey(tip);
-    const [head] = cardHead(tip.title, tip.id, tipChips(tip), tipDate(tip), tipDate(tip) && "saved " + when(tipDate(tip)), [arrow()]);
-    c.appendChild(head);
-    opener(head, () => openPanel(c.dataset.key, h, where, (body) => tipPanel(tip, body), tipRef(tip)));
-    return c;
-  }
-  function tipPanel(tip, body) {
-    panelHead(body, tip.title, tip.id, tipChips(tip), tipDate(tip), "");
-    const box = el("div", "details");
-    box.textContent = "Loading…";
-    body.appendChild(box);
-    api(tipPath(tip)).then((d) => {
-      const t = d.tip;
-      box.textContent = "";
-      if (d.obsidian) {
-        const row = el("div", "agents");
-        row.appendChild(obsidianLink(d.obsidian));
-        box.appendChild(row);
-      }
-      // "Tip: / Why: / Verify:" lines are separate paragraphs with bold labels.
-      box.appendChild(window.renderMarkdown(String(t.body || "").replace(/\n(?=[A-Z][a-z]+: )/g, "\n\n")
-        .replace(/^([A-Z][a-z]+): /gm, "**$1:** "), { ref: refs(t.scope) }));
-      const meta = (label, v) => { if (v && v.length) box.appendChild(rich("div", "tipmeta", label + ": " + (Array.isArray(v) ? v.join(", ") : v))); };
-      meta("When", t.when);
-      meta("Keywords", t.keywords);
-      meta("Cites", t.cites);
-      meta("Env", t.env);
-      meta("Origin", t.origin);
-      meta("Source", (t.source || []).join(" "));
-      meta("Verified", d.verified);
-      meta("Superseded by", d.superseded_by);
-      const row = el("div", "actions");
-      row.appendChild(el("div", "file", t.scope + "/" + t.id));
-      const group = bgroup();
-      row.appendChild(group);
-      const mark = async (btn, path, body) => {
-        btn.disabled = true;
-        try { tipSaved(await api(tipPath(t) + path, { method: "POST", body })); } catch (e) { btn.disabled = false; alert("Failed: " + e.message); }
-      };
-      if (t.status !== "verified") {
-        const ok = ibtn("check", "Verified");
-        ok.title = "its Verify step passed (like baton tips verified)";
-        ok.addEventListener("click", () => mark(ok, "/verified"));
-        group.appendChild(ok);
-      }
-      if (t.status !== "refuted") {
-        const no = ibtn("ban", "Refuted");
-        no.title = "it is wrong; the reason goes into the tip (like baton tips refuted)";
-        no.addEventListener("click", () => {
-          const why = prompt("Why is " + t.id + " wrong?");
-          if (why && why.trim()) mark(no, "/refuted", { why: why.trim() });
-        });
-        group.appendChild(no);
-      }
-      const edit = ibtn("edit", "Edit");
-      edit.title = "edit the title, when, keywords and text (e)";
-      edit.dataset.hotkey = "e";
-      edit.addEventListener("click", () => template().then(() => tipForm(box, { tip: t, version: d.version })).catch((e) => alert("Failed: " + e.message)));
-      group.appendChild(edit);
-      const del = ibtn("trash", "Delete");
-      del.title = "delete the tip file";
-      del.addEventListener("click", async () => {
-        if (!confirm("Delete tip " + t.id + "?")) return;
-        del.disabled = true;
-        try {
-          await api(tipPath(t), { method: "DELETE" });
-          closePanel();
-          await load();
-        } catch (e) { del.disabled = false; alert("Failed: " + e.message); }
-      });
-      group.appendChild(del);
-      box.appendChild(row);
-      if (notice && notice.key === "p:" + tipKey(t)) {
-        const n = el("div", "note");
-        n.appendChild(el("strong", "", "Saved with warnings"));
-        notice.warnings.forEach((w) => n.appendChild(el("div", "", w)));
-        box.insertBefore(n, box.firstChild);
-      }
-      notice = null;
-    }).catch(failed(box));
-  }
-  // Tips, active and verified first, newest first (the date the card shows).
-  function tipsList(tips, where, h) {
-    const rank = (t) => (t.status === "active" || t.status === "verified" ? 0 : 1);
-    const at = (t) => Date.parse(tipDate(t)) || 0;
-    return tips.slice().sort((a, b) => rank(a) - rank(b) || at(b) - at(a)).map((t) => tipCard(t, where, h));
   }
 
   // ---- docs ---------------------------------------------------------------
@@ -1387,12 +1158,12 @@
 
   // ---- layout -------------------------------------------------------------
 
-  // The sidebar pick: "all", a project or GLOBAL; kept in the URL hash
-  // ("#global-tips", "#<project>", none for All) so a reload keeps it.
+  // The sidebar pick: "all", or a project; kept in the URL hash
+  // ("#<project>", none for All) so a reload keeps it.
   function fromHash() {
     let h = location.hash.slice(1).split("/")[0];
     try { h = decodeURIComponent(h); } catch (e) { /* a malformed hash */ }
-    return !h ? "all" : h === "global-tips" ? GLOBAL : h;
+    return !h ? "all" : h;
   }
   // The pick is kept in localStorage: the dashboard opens where it was left.
   function remember(v) {
@@ -1420,13 +1191,13 @@
     render();
     window.scrollTo(0, 0);
   }
-  // Sidebar and its <select> twin (narrow screens): All, the projects, Global tips.
+  // Sidebar and its <select> twin (narrow screens): All, the projects.
   // A count is the active tasks, or everything that matches while searching.
-  function renderNav(rows, nglobal, view, searching) {
+  function renderNav(rows, view, searching) {
     const nav = $("#nav"), sel = $("#navsel");
     nav.textContent = "";
     sel.textContent = "";
-    const n = (r) => (searching ? r.tasks.length + r.ptips.length : r.act.length);
+    const n = (r) => (searching ? r.tasks.length : r.act.length);
     const add = (v, label, num, lead, title) => {
       const b = el("button", "nitem");
       b.appendChild(lead);
@@ -1448,10 +1219,6 @@
       dot.style.setProperty("--h", hue(r.p.key));
       add(r.p.key, r.p.key, n(r), dot, r.p.dir || "");
     });
-    if (nglobal) {
-      nav.appendChild(el("div", "nsep"));
-      add(GLOBAL, "Global tips", nglobal, icon("globe"), "tips that hold in every project");
-    }
   }
 
   function render() {
@@ -1460,8 +1227,6 @@
     const matches = (t) => !q || hits.has(keyOf(t)) ||
       [t.task, t.title, t.project].some((f) => f && f.toLowerCase().includes(q)) ||
       projectOf(t.project).docs.some((d) => d.task === t.task && docMatches(d));
-    const tipMatches = (t) => !q || tipHits.has(tipKey(t)) ||
-      [t.id, t.title, t.when, (t.keywords || []).join(" ")].some((f) => f && f.toLowerCase().includes(q));
     const docMatches = (d) => !q || docHits.has(docKey(d)) || [d.id, d.title].some((f) => f && f.toLowerCase().includes(q));
     $("#ver").textContent = "baton " + ((session && session.version) || "");
     $("#root").textContent = tilde(data.root);
@@ -1473,17 +1238,16 @@
     // Projects with something to show (a search hides the rest, in the sidebar too).
     const all = data.projects.map((p) => {
       const tasks = p.tasks.filter(matches);
-      return { p, tasks, ptips: p.tips.filter(tipMatches), act: tasks.filter((t) => !t.archived) };
-    }).filter((r) => r.tasks.length || r.ptips.length || (!q && r.p.conflicts.length));
+      return { p, tasks, act: tasks.filter((t) => !t.archived) };
+    }).filter((r) => r.tasks.length || (!q && r.p.conflicts.length));
     // Empty = no active tasks (the sidebar count); conflicts keep a project visible.
     const isEmpty = (r) => !q && !r.act.length && !r.p.conflicts.length;
     const hidden = all.filter(isEmpty).length;
     const rows = state.hideEmpty ? all.filter((r) => !isEmpty(r)) : all;
-    const gtips = data.global.filter(tipMatches);
     // The pick falls back to All while it has nothing to show (a search, a stale hash).
     let view = state.proj;
-    if (view === GLOBAL ? !gtips.length : view !== "all" && !rows.some((r) => r.p.key === view)) view = "all";
-    renderNav(rows, gtips.length, view, !!q);
+    if (view !== "all" && !rows.some((r) => r.p.key === view)) view = "all";
+    renderNav(rows, view, !!q);
     const emptyBtn = $("#empty");
     emptyBtn.checked = state.hideEmpty;
     emptyBtn.title = "Hide projects with no active tasks" + (state.hideEmpty && hidden ? " (" + hidden + " hidden)" : "");
@@ -1500,7 +1264,7 @@
       a.appendChild(icon(host === "github.com" ? "github" : /(^|\.)gitlab\./.test(host) ? "gitlab" : "git"));
       return a;
     };
-    const projectSection = ({ p, tasks, ptips, act }) => {
+    const projectSection = ({ p, tasks, act }) => {
       // Done forks stay under their active parent (at any depth); the rest go to Archived.
       const tree = act.slice(), inTree = new Set(act.map((t) => t.task));
       for (let grew = true; grew;) {
@@ -1526,98 +1290,33 @@
       head.appendChild(pt);
       if (p.conflicts.length) head.appendChild(chip(p.conflicts.length + " sync conflicts", "warn", p.conflicts.join("\n")));
       const add = ibtn("plus", "", "ghost newt");
-      add.title = "new task or tip in " + p.key + (data.projects.length === 1 || state.proj === p.key ? " (n)" : "");
+      add.title = "new task in " + p.key + (data.projects.length === 1 || state.proj === p.key ? " (n)" : "");
       add.setAttribute("aria-label", add.title);
       add.addEventListener("click", () => newTask(p.key));
       head.appendChild(add);
       head.appendChild(dirDot(p, p.key, "last"));
       sec.appendChild(head);
 
-      // Tasks | Tips tabs when the project has both.
-      // While searching, a tab without matches gives way to one with them.
-      const kinds = [["tasks", "Tasks", act.length, p.tasks.length > 0, tasks.length],
-        ["tips", "Tips", ptips.length, ptips.length > 0, ptips.length]].filter((k) => k[3]);
-      let tab = state.tab[p.key] || "tasks";
-      if (!kinds.some((k) => k[0] === tab)) tab = kinds.length ? kinds[0][0] : "tasks";
-      if (q && kinds.length && !kinds.find((k) => k[0] === tab)[4]) tab = (kinds.find((k) => k[4]) || kinds[0])[0];
-      if (kinds.length > 1) {
-        const tabs = el("div", "seg ptabs");
-        tabs.setAttribute("role", "tablist");
-        kinds.forEach(([k, label, n]) => {
-          const b = el("button", "", label);
-          b.appendChild(el("span", "count " + k, String(n)));
-          b.setAttribute("role", "tab");
-          b.setAttribute("aria-selected", String(k === tab));
-          b.addEventListener("click", () => { state.tab[p.key] = k; render(); });
-          tabs.appendChild(b);
+      if (act.length) sec.appendChild(items(cards(tree, true)));
+      else sec.appendChild(el("div", "none", "No active tasks."));
+      if (arch.length) {
+        const open = !!q || state.archOpen.includes(p.key);
+        const tog = ibtn("down", "Archived (" + arch.length + ")", "sub" + (open ? "" : " shut"));
+        tog.title = "tasks finished with Done or /handoff @task done";
+        tog.addEventListener("click", () => {
+          const i = state.archOpen.indexOf(p.key);
+          if (i >= 0) state.archOpen.splice(i, 1); else state.archOpen.push(p.key);
+          render();
         });
-        sec.appendChild(tabs);
-      }
-      if (tab === "tips") {
-        sec.appendChild(items(tipsList(ptips, projectWho(p.key), h)));
-      } else {
-        if (act.length) sec.appendChild(items(cards(tree, true)));
-        else sec.appendChild(el("div", "none", "No active tasks."));
-        if (arch.length) {
-          const open = !!q || state.archOpen.includes(p.key);
-          const tog = ibtn("down", "Archived (" + arch.length + ")", "sub" + (open ? "" : " shut"));
-          tog.title = "tasks finished with Done or /handoff @task done";
-          tog.addEventListener("click", () => {
-            const i = state.archOpen.indexOf(p.key);
-            if (i >= 0) state.archOpen.splice(i, 1); else state.archOpen.push(p.key);
-            render();
-          });
-          sec.appendChild(tog);
-          if (open) sec.appendChild(items(cards(arch)));
-        }
+        sec.appendChild(tog);
+        if (open) sec.appendChild(items(cards(arch)));
       }
       return sec;
     };
-    // Global tips: a heading and a grid of cards; folds in All, always open on its own.
-    const globalSection = () => {
-      const alone = view === GLOBAL;
-      const open = alone || state.globalOpen || !!q;
-      const h = 200;
-      const sec = el("section", "globalsec");
-      sec.style.setProperty("--h", h);
-      const head = el("h2", "sechead" + (alone ? "" : " gtoggle" + (open ? "" : " shut")));
-      const av = el("span", "avatar");
-      av.appendChild(icon("globe"));
-      head.appendChild(av);
-      const pt = el("span", "ptitle");
-      const pn = el("span", "pname", "Global tips");
-      pn.appendChild(el("span", "count tips", String(gtips.length)));
-      pt.appendChild(pn);
-      pt.appendChild(el("span", "ppath", "hold in every project"));
-      head.appendChild(pt);
-      if (!alone) {
-        head.tabIndex = 0;
-        head.setAttribute("role", "button");
-        head.setAttribute("aria-expanded", String(open));
-        const toggle = () => { state.globalOpen = !state.globalOpen; render(); };
-        head.addEventListener("click", toggle);
-        head.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
-        const chev = el("span", "chev");
-        chev.appendChild(icon("down"));
-        head.appendChild(chev);
-      }
-      sec.appendChild(head);
-      if (open) {
-        const grid = el("div", "tipgrid");
-        tipsList(gtips, globalWho, h).forEach((c) => { c.classList.add("tcard"); grid.appendChild(c); });
-        sec.appendChild(grid);
-      }
-      return sec;
-    };
-
-    if (view === GLOBAL) list.appendChild(globalSection());
-    else if (view !== "all") list.appendChild(projectSection(rows.find((r) => r.p.key === view)));
-    else {
-      rows.forEach((r) => list.appendChild(projectSection(r)));
-      if (gtips.length) list.appendChild(globalSection());
-    }
-    if (!rows.length && !gtips.length) {
-      const any = data.projects.length || data.global.length;
+    if (view !== "all") list.appendChild(projectSection(rows.find((r) => r.p.key === view)));
+    else rows.forEach((r) => list.appendChild(projectSection(r)));
+    if (!rows.length) {
+      const any = data.projects.length;
       const e = el("div", "empty", state.hideEmpty && hidden ? "All projects are empty."
         : any ? "Nothing matches the search." : "No handoffs yet in " + tilde(data.root) + ". Save one with /handoff or baton save.");
       if (state.hideEmpty && hidden) {
@@ -1641,21 +1340,16 @@
   async function load() {
     try {
       const list = await api("/api/projects");
-      const [details, allTips] = await Promise.all([
-        Promise.all(list.projects.map((p) => api("/api/projects/" + enc(p.key)))),
-        api("/api/tips"),
-      ]);
+      const details = await Promise.all(list.projects.map((p) => api("/api/projects/" + enc(p.key))));
       const sortTasks = (ts) => ts.slice().sort((a, b) => (b.created > a.created ? 1 : -1));
       const next = {
         root: list.root,
         home: list.home || "",
-        tips: list.tips !== false,
         projects: list.projects.map((p, i) => {
           const d = details[i];
           const tasks = sortTasks(d.tasks.concat(d.archived)).map((t) => Object.assign({ project: p.key }, t));
-          return { key: p.key, dir: d.dir || "", repo: p.repo || "", updated: p.updated, conflicts: d.conflicts, tasks, tips: d.tips, docs: d.docs || [] };
+          return { key: p.key, dir: d.dir || "", repo: p.repo || "", updated: p.updated, conflicts: d.conflicts, tasks, docs: d.docs || [] };
         }),
-        global: allTips.filter((t) => t.scope === GLOBAL),
       };
       $("#error").hidden = true;
       const same = data && JSON.stringify(next) === JSON.stringify(data);
@@ -1712,14 +1406,14 @@
     let v = null;
     try { v = localStorage.getItem("baton.proj"); } catch (e) { /* private mode */ }
     // A project that is gone falls back to All in render().
-    if (v) { state.proj = v; hrep(null, "", "#" + (v === GLOBAL ? "global-tips" : enc(v))); }
+    if (v) { state.proj = v; hrep(null, "", "#" + enc(v)); }
   }
 
   let searchTimer = 0;
   $("#q").addEventListener("input", (e) => {
     state.q = e.target.value;
     clearTimeout(searchTimer);
-    if (state.q.trim().length < 2) { hits = new Map(); tipHits = new Set(); docHits = new Set(); render(); return; }
+    if (state.q.trim().length < 2) { hits = new Map(); docHits = new Set(); render(); return; }
     render();
     searchTimer = setTimeout(async () => {
       const q = state.q;
@@ -1727,7 +1421,6 @@
         const res = await api("/api/search?q=" + enc(q.trim()));
         if (q !== state.q) return;
         hits = new Map(res.tasks.map((h) => [h.project + "|" + h.task.task, h.snippet]));
-        tipHits = new Set(res.tips.map(tipKey));
         docHits = new Set((res.docs || []).map(docKey));
         render();
       } catch (err) { /* keep the local filter */ }
@@ -1777,10 +1470,9 @@
       const ref = panelFromHash();
       if (ref && data) {
         hrep({ d: 0 }, "", "#" + pickHash(state.proj));
-        const found = ref.k === "t" ? projectOf(ref.scope) && projectOf(ref.scope).tasks.some((t) => t.task === ref.id)
-          : allTips().some((x) => x.scope === ref.scope && x.id === ref.id);
+        const found = projectOf(ref.scope) && projectOf(ref.scope).tasks.some((t) => t.task === ref.id);
         if (found) {
-          hpush({ d: 1 }, "", "#" + pickHash(state.proj) + "/" + ref.k + "/" + enc(ref.scope) + "/" + enc(ref.id));
+          hpush({ d: 1 }, "", "#" + pickHash(state.proj) + "/t/" + enc(ref.scope) + "/" + enc(ref.id));
           syncPanel(ref);
         }
       }
