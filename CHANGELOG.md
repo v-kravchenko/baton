@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.8
+
+- `/handoff` rewritten around one test: would the next session make a mistake
+  or lose real time without this line? Old lines pass it again on every save;
+  words after `@task` say what the next session is for; no secrets.
+- `/handoff` creates docs only for what a listed next step needs, as
+  conclusions instead of full text, without numbered series. Answers from
+  chat go into Decisions as one line, not into verbatim docs. Agent docs no
+  step needs are merged or deleted; stale user docs are only reported.
+- `/pickup` reads the docs the handoff links when a step needs them, instead
+  of every doc not marked `(agent)`.
+- The handoff budget is 2000 characters (was 3000); `baton save` and the
+  dashboard warn above it.
+
 ## 0.2.7
 
 - Dashboard: projects with no active tasks are hidden by default behind a

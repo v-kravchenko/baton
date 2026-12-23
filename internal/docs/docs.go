@@ -273,7 +273,7 @@ func (s *Store) taken(p, t, id string) string {
 
 func budget(body string) []string {
 	if n := utf8.RuneCountInString(body); n > MaxChars {
-		return []string{fmt.Sprintf("doc body is %d characters, over the %d budget; split it", n, MaxChars)}
+		return []string{fmt.Sprintf("doc body is %d characters, over the %d budget; keep the conclusions, or split it", n, MaxChars)}
 	}
 	return nil
 }

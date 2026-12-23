@@ -15,7 +15,7 @@ var (
 
 // Size budget of a handoff body, in characters: save warns above it.
 const (
-	MaxChars = 3000
+	MaxChars = 2000
 	MaxLine  = 200
 )
 
@@ -34,15 +34,15 @@ Where the work stands now, not the story of the session:
 ## Next steps
 1. [ ] Ordered, concrete actions. The first unchecked one is where the next session starts.
 2. [x] A step done since (ticked in the dashboard); drop it in the next handoff.
-- Later: parked items, one line each.
+- Later: parked items, one line each, at most 5.
 
 ## Decisions
-Optional. Choice and reason, one bullet each, so the next session does not
-re-litigate it. Mark open questions as OPEN.
+Optional. Choices that still bind the next steps, with the reason, one bullet
+each. Mark open questions as OPEN.
 
 ## Context
 Optional. Facts and traps the next session cannot cheaply rediscover:
-constraints, commands, errors hit and their fix.
+constraints, commands, failed approaches, errors hit and their fix.
 
 ## Verify
 Optional. Commands that prove the state described above.
@@ -68,7 +68,7 @@ func SizeWarnings(body string) []string {
 		}
 	}
 	if chars > MaxChars {
-		out = append(out, fmt.Sprintf("handoff is %d characters, budget %d: drop what git, CLAUDE.md, README or tips already hold, and finished work", chars, MaxChars))
+		out = append(out, fmt.Sprintf("handoff is %d characters, budget %d: keep only what the next steps need; drop finished work and what git, CLAUDE.md, README or docs already hold", chars, MaxChars))
 	}
 	if long > 0 {
 		out = append(out, fmt.Sprintf("%d lines over %d characters: one fact per bullet", long, MaxLine))

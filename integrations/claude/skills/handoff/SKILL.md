@@ -14,68 +14,24 @@ Current tasks of this project:
 Run `baton` from the project root as is, without `cd`. Never write files
 under the baton root yourself: pass bodies on stdin.
 
-## Commands
-
-| Command | For |
-|---|---|
-| `baton show @task` | the current handoff, its docs<!-- tips --> and tips<!-- /tips --> |
-| `baton template` | the handoff sections |
-| `baton save @task --title T` | save the handoff (body on stdin) |
-| `baton docs list\|show @task [ID]` | the task's docs |
-| `baton docs new @task --title T [--id ID] --origin user\|agent` | new doc (body on stdin) |
-| `baton docs edit\|delete @task ID` | replace (body on stdin) or remove a doc |
-| `baton history @task [N]` | earlier handoffs (1 = newest) |
-| `baton done\|restore @task`, `baton rename OLD NEW` | archive, reopen, rename a task |
-<!-- tips -->
-| `baton tips search\|new\|supersede\|verified` | tips (step 5) |
-<!-- /tips -->
-
-`dashboard`, `service`, `auth`, `update`, `integrate`, `config` are for the
-user: run them only when asked.
+A handoff is a briefing for the next session, not a record of this one. The
+test for every line: without it, would the next session make a mistake or
+lose real time? If not, leave it out. The next session can read the repo and
+git itself.
 
 ## 1. Pick the task
 
 The `@task` from the arguments; else the task this session worked on; else a
 short kebab-case name for the work, in English (`@api-refactor`). If several
-fit, ask.
+fit, ask. Other words in the arguments say what the next session is for:
+write the handoff for that.
 
-## 2. Read the previous handoff
+## 2. Write the handoff
 
-`baton show @task`. Keep only what the next steps still need. Drop what this
-session finished and what lives in git, CLAUDE.md, README<!-- tips -->, tips<!-- /tips --> or docs. Steps
-ticked `[x]` (the user does that in the dashboard) are done: move what still
-matters into State. History keeps only the last few versions, so open
-decisions and parked items stay in the handoff.
-
-## 3. Collect what would be lost
-
-The next session sees only the repo, git, the user's own directories and
-baton. Everything else this session produced is lost unless saved: review
-results, analyses, research findings, test or benchmark output, the reasons
-behind a decision, a plan the user gave in chat. List these for step 5.
-
-- `/tmp` and other temporary paths this session wrote to are wiped: every
-  text file there worth keeping becomes a doc.
-- Save text in full, however long. Over ~8000 characters, split it into
-  several docs by section ("Research: update flow (1/3)"), not into a summary.
-- A binary file: the handoff names its path as temporary.
-- Skip what the repo, git log, CLAUDE.md or README already hold.
-
-## 4. Write and save the handoff
-
-Sections come from `baton template`; Goal, State and Next steps are required,
-skip empty ones. Write for a glance:
-
-- About 3000 characters; one fact per bullet, under 200 characters, at most
-  one level of nesting.
-- State is where things stand now, not the story of the session.
-- `--title` (any language): what the handoff is about, not its current step
-  or state. Good: `skills and docs rewrite`; bad: `Next: update the VPS`.
-- Next steps are `1. [ ] ...` items in order; Later stays plain bullets.
-- `path:line` instead of code; a doc as `[[doc-id]]`<!-- tips -->, a tip by its ID<!-- /tips -->.
-
-Good: `- update: TLS fails on Termux, fix in internal/update/http.go:40 (not started)`
-Bad: `- This session we looked into update and found that on Termux, because ...`
+Start from `baton show @task` (skip for a new task), but rewrite it, do not
+append: every old line passes the test again. Drop finished work, steps
+ticked `[x]`, decisions that are now visible in the code, and what git,
+CLAUDE.md/AGENTS.md, README<!-- tips -->, tips<!-- /tips --> or docs hold.
 
 ```bash
 baton save @task --title "Short title" <<'HANDOFF'
@@ -84,50 +40,65 @@ baton save @task --title "Short title" <<'HANDOFF'
 HANDOFF
 ```
 
-If baton warns about missing sections or the size, fix the body and save again.
+- Sections: Goal, State, Next steps; Decisions, Context, Verify only when
+  they pass the test (`baton template` describes them).
+- Up to 2000 characters; that is a limit, not a target. One fact per bullet,
+  under 200 characters.
+- State: where things stand now, above all what git does not show.
+- Next steps: `1. [ ] ...` in order, then at most 5 `- Later: ...` bullets.
+- Decisions: what still binds the next steps, with the reason, one line each.
+  The user's answers in chat go here as their substance, not as quotes.
+- Context: traps and failed approaches the next session would repeat.
+- Point, do not copy: `path:line`, a commit, a URL, `[[doc-id]]`<!-- tips -->, a tip ID<!-- /tips -->.
+- `--title` (any language) is the subject, not the current step: `skills and
+  docs rewrite`, not `Next: update the VPS`.
+- No passwords, tokens or personal data, here or in docs.
 
-## 5. Save docs
+If baton warns, fix the body and save again.
 
-A doc is attached to the task and outlives every handoff; `baton show` lists
-it. Check `baton docs list @task` first and update a doc instead of adding a
-near-duplicate.
+## 3. Docs: usually none
+
+A doc is for text a listed next step needs that is not in the repo, is
+costly to recreate and does not fit in the handoff. Most sessions add none.
+
+- Look at `baton docs list @task` first: update a doc rather than add one.
+  No numbered series (`decisions-2`, `review-3`).
+- Save conclusions, not raw material: open findings of a review, the numbers
+  of a benchmark. No logs, command output, session reports, or scripts that
+  are easy to write again.
+- Temporary paths (`/tmp`) are wiped: what passes this rule moves to a doc.
+- `--origin user` is only for a text the user gave to be followed as written
+  (a plan, rules, a spec): copy it as is. Everything else is `--origin agent`.
+- Link each doc from the step or decision that needs it as `[[doc-id]]`.
+- Clean up: merge or delete the agent's docs no next step needs. The user's
+  docs, and docs of unknown origin (`baton docs show` prints it), change only
+  with the user's consent: name the stale ones in the report.
 
 ```bash
-baton docs new @task --title "Review of the update flow" --origin agent < /tmp/review.md
-baton docs new @task --title "Migration plan" --origin user <<'DOC'
-1. ...
+baton docs new @task --title "Open review findings" --origin agent <<'DOC'
+...
 DOC
+baton docs edit @task ID < new-body.md   # replaces the whole body
+baton docs delete @task ID
 ```
 
-- `--origin user`: the user's text (a plan, rules, an agreement), copied as
-  is. Change or delete it only with the user's consent.
-- `--origin agent`: text you wrote or collected. Update it with
-  `baton docs edit @task ID` (full body on stdin) or delete it when stale.
-- Doc ids are English: pass a short English `--id` when the title is in
-  another language.
-- A handoff section that stayed the same for two handoffs and is over ~10
-  lines also moves into a doc.
+Doc ids are English: pass `--id` when the title is in another language.
 <!-- tips -->
 
-## 6. Tips
+## 4. Tips: usually none
 
-Most sessions add none. For a non-obvious trap that would help other
-sessions (a misleading error, a flag that does not work, an environment
-quirk):
-
-1. `baton tips search WORDS` for duplicates. A wrong or outdated tip: write
-   the new one, then `baton tips supersede OLD NEW`; a tip this session
-   confirmed: `baton tips verified ID`.
-2. Otherwise add one fact per tip (`--global` if not specific to this
-   project), title under 70 characters, up to 8 keywords. A stable user
-   preference not tied to this task is a tip with `origin: user`.
+For a non-obvious trap that would help sessions on other tasks too (a
+misleading error, a flag that does not work). Check `baton tips search WORDS`
+first; a wrong tip: save the new one, then `baton tips supersede OLD NEW`; one
+this session confirmed: `baton tips verified ID`. One fact per tip, `--global`
+if not specific to this project:
 
 ```bash
 baton tips new <<'TIP'
 ---
-title: One-line summary
+title: One-line summary, under 70 characters
 when: situation in which it applies
-keywords: [word, other-word]
+keywords: [up, to, eight]
 origin: session
 ---
 Tip: what to do.
@@ -144,8 +115,13 @@ TIP
 
 - `@task done`: save a final handoff if anything changed, then `baton done @task`.
 - `fork NEW`: save the current task, then `baton save @NEW --from parent`.
+- Also: `baton history @task [N]`, `baton restore @task`, `baton rename OLD NEW`.
+  Run `dashboard`, `service`, `auth`, `update`, `integrate`, `config` only
+  when the user asks.
 
 ## Report
 
-Tell the user the task name, the docs saved or changed, and that `/pickup @task`
-(or `baton pickup <project> @task` from any directory) continues it.
+In a few lines: the task name, docs added, changed or deleted, the user's
+docs that look stale, anything of value that was not saved, and that
+`/pickup @task` (or `baton pickup <project> @task` from any directory)
+continues it.

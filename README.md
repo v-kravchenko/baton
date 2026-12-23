@@ -133,7 +133,7 @@ lists (`- a` lines under the key). Other multi-line values (nested maps,
 template printed by `baton template` (Goal, State, Next steps, then the
 optional Decisions, Context, Verify), with Next steps as an ordered
 checklist (`1. [ ]`, `[x]` once done); `save` warns about missing required
-sections and about a body over 3000 characters or with lines over 200
+sections and about a body over 2000 characters or with lines over 200
 characters (fenced code is not counted). Markdown is read with `\r\n` or `\n` and always written with `\n`.
 
 ### Tips
@@ -166,13 +166,15 @@ needed). The `baton tips` commands keep working.
 
 ### Docs
 
-Docs hold text that a handoff should not rewrite every session and that
-lives nowhere else: a plan or rules the user gave, an agreement, a spec, and
-what the session produced outside the repo (a review, an analysis, text files
-in `/tmp`). A doc is
+Docs hold text that the next steps need, that lives nowhere else and does
+not fit in a handoff: a plan or rules the user gave, a spec, the open
+findings of a review. They are not an archive of the session: the installed
+skills save conclusions rather than logs or raw output, put the user's
+answers in chat into Decisions, and delete agent docs no step needs.
+A doc is
 attached to one task (`docs/<task>/<id>.md`): it follows the task through
 `done`, `restore` and `rename`, and `baton show` lists the docs of the task
-(titles only, `(agent)` after the agent's), so the handoff needs no link; `[[id]]` in it still works as a
+(titles only, `(agent)` after the agent's), and the handoff links the ones a step needs as `[[id]]`, also a
 link in the dashboard (`[[other-task/id]]` for a doc of another task). A fork
 does not copy docs. `origin` tells who wrote a doc: `user` (the user's
 text) or `agent`. The installed skills let agents edit and delete their own
@@ -404,8 +406,8 @@ and appends an instruction block to `~/.claude/CLAUDE.md`
 commands are `/handoff`, `/pickup`, `/tips`) and a block in
 `~/.pi/agent/AGENTS.md` (`PI_CODING_AGENT_DIR` is honored). Skills contain only Markdown and call `baton`
 from `PATH`; Claude Code skills need nothing but `Bash(baton *)`. The
-handoff skill also tells the agent to save as docs what would otherwise be
-lost: reviews, analyses, text files in `/tmp`. Tips parts of the embedded
+handoff skill keeps only what the next session needs; the pickup skill reads
+the docs the handoff links, not all of them. Tips parts of the embedded
 files sit between `<!-- tips -->` and `<!-- /tips -->` and are cut with tips
 off. Files not
 written by baton are never overwritten without `--force`; `--uninstall`

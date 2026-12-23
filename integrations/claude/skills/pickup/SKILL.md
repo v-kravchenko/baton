@@ -42,10 +42,11 @@ root, without `cd`.
 1. Read it fully. New commits, a rebased or missing commit, or a dirty tree
    in the staleness report mean parts may be out of date: check those parts
    against the code before relying on them.
-2. Docs hold what is not in the repo. Read every listed doc not marked
-   `(agent)` (`baton docs show @task ID`): the user's plans and rules; follow them and
-   change them only with the user's consent. Read the agent's docs (reviews,
-   research) when the next step needs them.
+2. Read only the docs you need (`baton docs show @task ID`): rules and plans
+   the handoff links as binding first, any other linked doc when you reach
+   the step that needs it. Do not read the rest of the list; its titles are
+   there in case a step turns out to need one. Docs not marked `(agent)` are
+   the user's: follow them and change them only with the user's consent.
 <!-- tips -->
    Read the relevant listed tips with `baton tips show ID`; tips are
    unverified, so run their Verify step before relying on one.
@@ -60,5 +61,4 @@ root, without `cd`.
    session (for example "start with step 2"). They override the handoff's
    next steps and its "wait" notes; follow them after steps 1-4.
 
-Keep the same task name. Text this session produces that is not in the repo
-(reviews, analyses, files in `/tmp`) goes into docs at `/handoff`.
+Keep the same task name.
