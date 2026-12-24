@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -469,4 +470,37 @@ func TestDocAPI(t *testing.T) {
 	if w := e.do("GET", base+"/flow", "", local); w.Code != 404 {
 		t.Errorf("deleted: %d", w.Code)
 	}
+}
+
+// The project directory may be on another branch than the worktree or machine
+// a handoff was saved from, so edits keep the recorded branch and commit.
+func TestSaveKeepsGitState(t *testing.T) {
+	e := newEnv(t, false)
+	st := e.srv.Store
+	// This package's directory is in a git repository: the wrong source here.
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := config.Remember(e.srv.Dirs, "api", dir); err != nil {
+		t.Fatal(err)
+	}
+	st.Save("api", "auth", store.SaveInput{Body: "## Goal\na\n", Branch: "wt-a", Commit: "aaaaaaa"})
+	h, _ := st.Save("api", "auth", store.SaveInput{Body: "## Goal\nb\n", Branch: "wt-b", Commit: "bbbbbbb"})
+	tok := header(csrfHeader, decode(t, e.do("GET", "/api/session", "", local))["csrf"].(string))
+
+	check := func(w *httptest.ResponseRecorder, branch, commit string) string {
+		t.Helper()
+		if w.Code != 200 {
+			t.Fatalf("%d %s", w.Code, w.Body.String())
+		}
+		got, err := st.Get("api", "auth")
+		if err != nil || got.Branch != branch || got.Commit != commit {
+			t.Fatalf("git state = %q %q %v, want %q %q", got.Branch, got.Commit, err, branch, commit)
+		}
+		return got.Version
+	}
+	ver := check(e.do("PUT", "/api/projects/api/tasks/auth", `{"body":"## Goal\nc\n","version":"`+h.Handoff.Version+`"}`, local, tok), "wt-b", "bbbbbbb")
+	// History: 1 = b, 2 = a.
+	check(e.do("POST", "/api/projects/api/tasks/auth/history/2/restore", `{"version":"`+ver+`"}`, local, tok), "wt-a", "aaaaaaa")
 }
