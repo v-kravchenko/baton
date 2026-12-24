@@ -239,8 +239,9 @@ func (s *Server) apiDiff(w http.ResponseWriter, r *http.Request) (any, error) {
 }
 
 // save writes a handoff edited in the dashboard: the title follows the first
-// heading, and branch/commit come from the project directory on this machine
-// (or stay as they were without one).
+// heading. Branch and commit of an existing handoff stay as they were: it may
+// come from another worktree or machine than the project directory here. A new
+// task takes them from that directory.
 func (s *Server) save(p, t string, in store.SaveInput) (any, error) {
 	if strings.TrimSpace(in.Body) == "" {
 		return nil, errStatus(http.StatusBadRequest, "the handoff is empty")
@@ -249,15 +250,14 @@ func (s *Server) save(p, t string, in store.SaveInput) (any, error) {
 	if in.Title == "" {
 		in.Title = store.FirstHeading(in.Body)
 	}
-	var info gitinfo.Info
-	ok := false
-	if dir := s.paths()[p]; dir != "" {
-		info, ok = gitinfo.Read(dir)
-	}
-	if ok {
-		in.Branch, in.Commit = info.Branch, info.Commit
+	if in.Branch != "" || in.Commit != "" {
+		// a restored version keeps its own
 	} else if prev, err := s.Store.Get(p, t); err == nil {
 		in.Branch, in.Commit = prev.Branch, prev.Commit
+	} else if dir := s.paths()[p]; dir != "" {
+		if info, ok := gitinfo.Read(dir); ok {
+			in.Branch, in.Commit = info.Branch, info.Commit
+		}
 	}
 	res, err := s.Store.Save(p, t, in)
 	if err != nil {
@@ -373,7 +373,7 @@ func (s *Server) apiRevert(w http.ResponseWriter, r *http.Request) (any, error) 
 	if err != nil {
 		return nil, err
 	}
-	return s.save(p, t, store.SaveInput{Body: h.Body, Title: h.Title, Expect: in.Version})
+	return s.save(p, t, store.SaveInput{Body: h.Body, Title: h.Title, Branch: h.Branch, Commit: h.Commit, Expect: in.Version})
 }
 
 // apiCheck ticks a "[ ]" item of the current handoff in place.

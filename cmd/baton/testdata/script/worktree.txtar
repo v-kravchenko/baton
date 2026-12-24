@@ -1,0 +1,63 @@
+[!exec:git] skip 'git not installed'
+
+mkdir $WORK/home
+mkdir $WORK/src/Bank
+cd $WORK/src/Bank
+exec git init -q -b main
+exec git commit -q --allow-empty -m first
+exec git worktree add -q -b feature $WORK/trees/t3-1
+
+# A handoff saved in the worktree goes to the project of the main checkout,
+# with the worktree's branch and commit.
+cd $WORK/trees/t3-1
+exec git commit -q --allow-empty -m second
+stdin $WORK/body.md
+exec baton save @auth
+stdout '^saved bank/@auth'
+! exists $WORK/root/t3-1
+grep '^branch: feature$' $WORK/root/bank/tasks/auth.md
+exec baton show @auth --json
+stdout '"project": "bank"'
+stdout '"current_branch": "feature"'
+stdout '"new_commits": 0'
+exec baton tasks
+stdout '@auth'
+grep '^bank=.*Bank$' $WORK/cfg/paths
+! grep 't3-1' $WORK/cfg/paths
+
+# The main checkout sees the same task and reports the other branch.
+cd $WORK/src/Bank
+exec baton show @auth
+stdout 'branch changed: handoff on feature, now on main'
+
+# --dir works like the current directory.
+cd $WORK/home
+exec baton tasks --dir $WORK/trees/t3-1 --json
+stdout '"project": "bank"'
+
+# pickup by project opens the main checkout; without one it stays here.
+exec baton pickup bank @auth --print
+stdout '^cd .*Bank.? && '
+cd $WORK/trees/t3-1
+exec baton pickup @auth --print
+stdout '^cd .*t3-1.? && '
+! grep 't3-1' $WORK/cfg/paths
+
+# path set of a worktree for its project is not a key mismatch.
+exec baton path set bank $WORK/trees/t3-1
+! stderr 'directory name gives key'
+
+exec baton done auth
+exists $WORK/root/bank/archive/auth.md
+
+# A moved main repository: a warning and the worktree's own name.
+mv $WORK/src/Bank $WORK/src/Moved
+exec baton tasks --json
+stdout '"project": "t3-1"'
+stderr 'git worktree repair'
+
+-- trees/.keep --
+-- src/.keep --
+-- body.md --
+## Goal
+Ship it

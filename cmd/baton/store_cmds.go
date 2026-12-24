@@ -38,11 +38,34 @@ func (app *App) store() *store.Store {
 	return &store.Store{Root: app.Cfg.Root, LockDir: app.Dirs.State, Keep: app.Cfg.Keep, Now: app.now}
 }
 
-func (app *App) project() (string, error) { return store.ProjectKey(app.Cwd) }
+func (app *App) project() (string, error) { return store.ProjectKey(app.projectDir()) }
 
-// remember records cwd as the directory of project key on this machine.
+// projectDir is the directory that names the project and goes into paths: cwd,
+// or the main checkout when cwd is the root of a linked git worktree.
+func (app *App) projectDir() string {
+	if app.projDir == "" {
+		app.projDir = app.mainDir(app.Cwd)
+	}
+	return app.projDir
+}
+
+func (app *App) mainDir(dir string) string {
+	if k, err := store.ProjectKey(dir); err == nil && k == store.Home {
+		return dir
+	}
+	main, err := gitinfo.MainCheckout(dir)
+	if err != nil {
+		app.warnf("%v; using the name of the current directory as the project", err)
+	}
+	if main == "" {
+		return dir
+	}
+	return main
+}
+
+// remember records the project directory of key on this machine.
 func (app *App) remember(key string) {
-	if err := config.Remember(app.Dirs, key, app.Cwd); err != nil {
+	if err := config.Remember(app.Dirs, key, app.projectDir()); err != nil {
 		app.warnf("cannot update paths: %v", err)
 	}
 }

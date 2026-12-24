@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- A linked git worktree belongs to the project of its main checkout: `save`,
+  `show`, `tasks`, `docs`, `pickup` and the rest use that project, and `paths`
+  records the main checkout. Projects already created under worktree names
+  are not moved; see "Project key" in the README.
+- Dashboard: editing a handoff keeps its branch and commit instead of taking
+  them from the project directory.
+
 ## 0.2.8
 
 - Tips are removed: the `baton tips` commands, the `/tips` skill, the tips

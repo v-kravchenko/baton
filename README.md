@@ -64,15 +64,34 @@ baton dashboard                 # http://127.0.0.1:8765/
 
 ### Project key
 
-The project key is always the name of the project directory, lower-cased, with
-every character outside `a-z0-9._-` replaced by `-`. Neither `paths` nor git
-affect it. Consequences, accepted on purpose:
+The project key is the name of the project directory, lower-cased, with
+every character outside `a-z0-9._-` replaced by `-`. `paths` does not affect
+it, and git does only in a linked worktree (below). Consequences, accepted on
+purpose:
 
 - two different directories with the same name (`client-a/api`,
   `client-b/api`) are one project; rename a directory to separate them;
 - two clones of one repository with the same name are the same project;
 - a renamed directory is a new project; move the old data with
   `mv <root>/<old> <root>/<new>`.
+
+The root of a linked git worktree (`git worktree add`) belongs to the project
+of its main checkout: the key comes from that directory's name, and `paths`
+records that directory. All worktrees of a repository share one task list, so
+use different task names for parallel work. Branch, commit and staleness are
+read from the worktree itself.
+
+- baton reads the worktree's `.git` files and does not run git for this. If
+  the main repository was moved, it warns and uses the worktree's own name
+  (`git worktree repair` fixes the link).
+- Submodules, subdirectories, and worktrees of a bare repository, of a
+  submodule or of a `--separate-git-dir` repository keep the name of their
+  own directory.
+- Projects that baton up to 0.2.8 created under worktree names are not moved,
+  and commands run in the worktree no longer see them. To keep their tasks,
+  move the files of `tasks/`, `archive/`, `history/` and `docs/` from
+  `<root>/<worktree>` to `<root>/<repository>`, without overwriting tasks of
+  the same name.
 
 The home directory itself (`~`, a session started outside any project) is
 the project `home` for every user name and machine, so it syncs as one. Its
@@ -191,14 +210,15 @@ baton version
 ### Paths and pickup
 
 `~/.config/baton/paths` maps a project key to its directory on this machine.
-`save` and `show` record the current directory silently: the last one used
-wins. Manage it with `baton path set|list|prune`; `home` is never stored
+`save` and `show` record the current directory (in a linked worktree, the main
+checkout) silently: the last one used wins. Manage it with `baton path set|list|prune`; `home` is never stored
 there (`path list` shows it, `path set home` is refused).
 
 `baton pickup PROJECT` uses the recorded directory. If it is missing and the
 current directory has the same key, it uses (and records) the current
 directory. `baton pickup` without a project uses the current directory if
-baton has handoffs for its key, and otherwise fails with a hint, so running it
+baton has handoffs for its key (a linked worktree stays the agent's
+directory), and otherwise fails with a hint, so running it
 in `~` does not look for a project called after your user name.
 
 Agents are named templates in the config. `pickup` uses `agent.default`;
@@ -282,8 +302,8 @@ use `--background`.
 
 The dashboard edits handoffs too, saving them like `baton save` (the
 previous text goes to history, `by: dashboard` marks the save, the title
-follows the first `# ` heading, branch and commit come from the project
-directory on this machine or stay as they were): `+` in a project header
+follows the first `# ` heading, branch and commit stay as they were; a new
+task takes them from the project directory on this machine): `+` in a project header
 starts a task with a short form (title, a name suggested from it, goal and a
 first step; Full editor continues with the whole template), and a task panel has Edit, Fork (a new task
 with `from` set, starting from the parent's text), Copy (the handoff Markdown to the

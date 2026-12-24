@@ -42,7 +42,7 @@ func cmdPath(app *App, a *args) error {
 		if err := config.UpdatePaths(app.Dirs, func(p config.Paths) bool { p[key] = dir; return true }); err != nil {
 			return err
 		}
-		if k, err := store.ProjectKey(dir); err == nil && k != key {
+		if k, err := store.ProjectKey(app.mainDir(dir)); err == nil && k != key {
 			app.warnf("directory name gives key %q, not %q; save/show there will record it as %q", k, key, k)
 		}
 		app.printf("%s=%s\n", key, dir)
@@ -96,7 +96,7 @@ func cmdPath(app *App, a *args) error {
 
 // pickupTarget resolves the project directory for pickup.
 func pickupTarget(app *App, project string) (key, dir string, err error) {
-	cwdKey, cwdErr := store.ProjectKey(app.Cwd)
+	cwdKey, cwdErr := app.project()
 	paths, err := config.LoadPaths(app.Dirs)
 	if err != nil {
 		return "", "", err

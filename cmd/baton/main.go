@@ -21,6 +21,8 @@ type App struct {
 	Stdout io.Writer
 	Stderr io.Writer
 	Cwd    string
+
+	projDir string // see projectDir
 }
 
 type command struct {
