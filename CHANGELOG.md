@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.9
 
 - A linked git worktree belongs to the project of its main checkout: `save`,
   `show`, `tasks`, `docs`, `pickup` and the rest use that project, and `paths`

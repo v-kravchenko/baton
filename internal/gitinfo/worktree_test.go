@@ -50,6 +50,10 @@ func TestMainCheckout(t *testing.T) {
 	}
 
 	// Relative links (git 2.48 worktree.useRelativePaths).
+	// Remove first: on Windows .git is hidden, and Go 1.22 cannot overwrite it.
+	if err := os.Remove(at("wt/.git")); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(at("wt/.git"), []byte("gitdir: ../main/.git/worktrees/wt\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
